@@ -1,0 +1,15 @@
+HBPL grievance update
+
+Dear {{ student_name }},
+
+The examination team has replied to your grievance for {{ exam_name }} ({{ application_number }}).
+
+Our response:
+{{ response }}
+
+Status: {{ status }}
+
+View your grievances: {{ dashboard_url }}
+
+Regards,
+HBPL Examination Team

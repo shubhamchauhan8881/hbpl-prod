@@ -1,0 +1,13 @@
+{% extends "core/emails/base.html" %}
+{% block email_title %}Your HBPL grievance has been updated{% endblock %}
+{% block preheader %}The examination team has replied to your grievance.{% endblock %}
+{% block eyebrow %}Grievance update{% endblock %}
+{% block heading %}We have replied to your query{% endblock %}
+{% block content %}
+<p style="margin:0 0 18px;">Dear {{ student_name }},</p>
+<p style="margin:0 0 18px;">The examination team has updated your grievance for <strong>{{ exam_name }}</strong> ({{ application_number }}).</p>
+<p style="margin:0 0 8px;font-weight:bold;color:#172438;">Our response</p>
+<div style="margin:0 0 18px;border-left:3px solid #dfb75f;background:#faf8f1;padding:14px 16px;color:#334155;">{{ response|linebreaksbr }}</div>
+<p style="margin:0 0 18px;"><strong>Status:</strong> {{ status }}</p>
+{% endblock %}
+{% block action %}<p style="margin:22px 0 0;"><a href="{{ dashboard_url }}" style="display:inline-block;border-radius:7px;background-color:#a36d17;padding:11px 16px;color:#ffffff;text-decoration:none;font-size:12px;font-weight:bold;">View my grievances</a></p>{% endblock %}
