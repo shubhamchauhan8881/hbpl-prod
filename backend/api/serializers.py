@@ -1069,9 +1069,104 @@ from .models import Event as EventModel  # noqa: E402
 
 
 class EventSerializer(serializers.ModelSerializer):
+    poster_url = serializers.SerializerMethodField()
+    is_past = serializers.SerializerMethodField()
+    action_available = serializers.SerializerMethodField()
+
     class Meta:
         model = EventModel
         fields = [
-            "id", "title", "description", "date", "location",
-            "category", "is_published", "created_at",
+            "id", "title", "description", "date", "end_date", "location", "poster", "poster_url",
+            "action_label", "action_url", "action_available", "is_past",
+            "category", "is_published", "is_archived", "created_at",
         ]
+        extra_kwargs = {"poster": {"write_only": True}, "is_published": {"read_only": True}, "is_archived": {"read_only": True}}
+
+    def get_poster_url(self, obj):
+        if not obj.poster:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.poster.url) if request else obj.poster.url
+
+    def get_is_past(self, obj):
+        from django.utils import timezone
+        return (obj.end_date or obj.date) < timezone.now()
+
+    def get_action_available(self, obj):
+        if self.get_is_past(obj) or not obj.action_url or not obj.action_label:
+            return False
+        from urllib.parse import urlsplit
+        path = urlsplit(obj.action_url).path
+        if path != "/exams/register" and obj.action_label.casefold() != "register":
+            return True
+        exam = self._linked_exam(obj.action_url)
+        if exam is False:
+            return False
+        if exam is None:
+            return True
+        from exams.api import is_exam_registration_open
+        return is_exam_registration_open(exam)
+
+    @staticmethod
+    def _linked_exam(url):
+        from urllib.parse import parse_qs, urlsplit
+        from exams.models import Exam
+        parsed = urlsplit(url)
+        if parsed.path == "/exams/register":
+            ids = parse_qs(parsed.query).get("exam", [])
+            if len(ids) != 1 or not ids[0].isdigit():
+                return False
+            return Exam.objects.filter(pk=int(ids[0])).select_related("session").first() or False
+        if parsed.path.startswith("/exams/"):
+            return Exam.objects.filter(slug=parsed.path.removeprefix("/exams/")).select_related("session").first() or False
+        return None
+
+    def validate_poster(self, value):
+        from pathlib import Path
+        from PIL import Image, UnidentifiedImageError
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("Poster must be 5 MB or smaller.")
+        if Path(value.name).suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
+            raise serializers.ValidationError("Use a JPEG, PNG, or WebP poster.")
+        try:
+            with Image.open(value) as image:
+                if image.format not in ("JPEG", "PNG", "WEBP") or image.width * image.height > 25_000_000:
+                    raise serializers.ValidationError("Use a JPEG, PNG, or WebP poster up to 25 megapixels.")
+                image.verify()
+        except (UnidentifiedImageError, OSError, ValueError):
+            raise serializers.ValidationError("Upload a readable image.")
+        finally:
+            value.seek(0)
+        return value
+
+    def validate(self, attrs):
+        from urllib.parse import urlsplit
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from django.core.validators import URLValidator
+        start = attrs.get("date", getattr(self.instance, "date", None))
+        end = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if end and start and end < start:
+            raise serializers.ValidationError({"end_date": "End must be after the start."})
+        label = str(attrs.get("action_label", getattr(self.instance, "action_label", "")) or "").strip()
+        url = str(attrs.get("action_url", getattr(self.instance, "action_url", "")) or "").strip()
+        if bool(label) != bool(url):
+            raise serializers.ValidationError({"action_url": "Provide both an action label and destination, or leave both blank."})
+        if url:
+            parsed = urlsplit(url)
+            internal = (url.startswith("/") and not url.startswith("//") and not parsed.scheme and not parsed.netloc
+                        and "\\" not in url and not any(char.isspace() for char in url)
+                        and ".." not in parsed.path.split("/"))
+            external = False
+            if parsed.scheme == "https":
+                try:
+                    URLValidator(schemes=["https"])(url)
+                    external = True
+                except DjangoValidationError:
+                    pass
+            if not (internal or external):
+                raise serializers.ValidationError({"action_url": "Use an internal site path or an HTTPS URL."})
+            if parsed.path.startswith("/exams/") and self._linked_exam(url) is False:
+                raise serializers.ValidationError({"action_url": "Link to an existing HBPL exam."})
+        attrs["action_label"] = label
+        attrs["action_url"] = url
+        return attrs

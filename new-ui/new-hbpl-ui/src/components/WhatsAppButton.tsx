@@ -1,4 +1,15 @@
+"use client";
+import { useEffect, useState } from "react";
 export default function WhatsAppButton() {
+  const [footerVisible, setFooterVisible] = useState(false);
+  useEffect(() => {
+    const footer = document.querySelector("footer");
+    if (!footer) return;
+    const observer = new IntersectionObserver(([entry]) => setFooterVisible(entry.isIntersecting));
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
+  if (footerVisible) return null;
   return (
     <a
       href="https://wa.me/916388735208"

@@ -42,6 +42,8 @@ const NAV: NavSection[] = [
   {
     section: "Content",
     items: [
+      { href: "/staff/homepage-highlights", label: "Homepage Highlights" },
+      { href: "/staff/events", label: "Events" },
       { href: "/staff/volunteers", label: "Volunteers" },
       { href: "/staff/sponsors", label: "Sponsors" },
       { href: "/staff/gallery", label: "Gallery" },

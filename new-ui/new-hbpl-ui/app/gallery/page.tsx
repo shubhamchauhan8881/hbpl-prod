@@ -10,9 +10,12 @@ interface GalleryItem {
   title: string;
   category: string;
   image_url: string | null;
+  thumbnail_url: string | null;
+  event: number | null;
+  event_title?: string;
 }
 
-const CATEGORIES = ["All", "Action", "Ceremony", "Team"];
+const CATEGORIES = ["All", "Action", "Ceremony", "Team", "Other"];
 
 // Bento span pattern — repeating every 9
 const BENTO: { col: string; row: string }[] = [
@@ -141,6 +144,7 @@ export default function GalleryPage() {
   const [images, setImages] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState("All");
+  const [activeEvent,setActiveEvent] = useState("");
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   useEffect(() => {
@@ -151,9 +155,7 @@ export default function GalleryPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const filtered = activeCategory === "All"
-    ? images
-    : images.filter(img => img.category.toLowerCase() === activeCategory.toLowerCase());
+  const filtered = images.filter(img => (activeCategory === "All" || img.category.toLowerCase() === activeCategory.toLowerCase()) && (!activeEvent || String(img.event) === activeEvent));
 
   const openLightbox = useCallback((idx: number) => setLightboxIdx(idx), []);
   const closeLightbox = useCallback(() => setLightboxIdx(null), []);
@@ -180,6 +182,7 @@ export default function GalleryPage() {
             Capturing the energy of our cricket matches, community events, and ceremonies.
           </p>
 
+          <label className="block mt-6 text-sm">Event album<select className="block mt-2 bg-slate-900 border border-slate-600 rounded-lg p-3 max-w-full" value={activeEvent} onChange={e=>{setActiveEvent(e.target.value);setLightboxIdx(null);}}><option value="">All events</option>{Array.from(new Map(images.filter(i=>i.event).map(i=>[i.event,i.event_title])).entries()).map(([id,title])=><option key={id} value={String(id)}>{title}</option>)}</select></label>
           {/* Category filter */}
           <div className="flex flex-wrap gap-2 mt-8">
             {CATEGORIES.map(cat => (
@@ -235,7 +238,7 @@ export default function GalleryPage() {
                 >
                   {img.image_url ? (
                     <img
-                      src={mediaUrl(img.image_url)}
+                      src={mediaUrl(img.thumbnail_url || img.image_url)}
                       alt={img.title}
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       loading="lazy"

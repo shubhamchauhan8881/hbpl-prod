@@ -1,0 +1,12 @@
+"use client";
+import { useEffect, useState } from "react";
+const API = process.env.NEXT_PUBLIC_API_URL ?? "https://myhbpl.org";
+export default function HomepageHighlights() {
+ const [data,setData]=useState<{toppers:any[];videos:any[]}>({toppers:[],videos:[]});
+ const [playing,setPlaying]=useState<number[]>([]);
+ useEffect(()=>{fetch(API+"/api/homepage-highlights/",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(setData).catch(()=>{});},[]);
+ return <div className="max-w-7xl mx-auto px-8">
+ {data.toppers.length>0&&<section className="pb-16"><h2 className="text-3xl font-bold text-primary mb-8">General Aptitude Competition 2026 &mdash; Top 10 Toppers</h2><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">{data.toppers.map(t=><article key={t.id} className="rounded-2xl overflow-hidden bg-white border border-border"><img src={t.photo_url} alt={t.student_name} className="w-full aspect-[4/5] object-cover" loading="lazy"/><div className="p-4 break-words"><p className="text-accent font-bold">Rank {t.rank}</p><h3 className="font-bold text-primary">{t.student_name}</h3><p>Class {t.class_name}</p><p className="text-sm text-text-body">{t.school_name}</p></div></article>)}</div></section>}
+ {data.videos.length>0&&<section className="pb-16"><h2 className="text-3xl font-bold text-primary mb-8">2026 Event Highlights</h2><div className="grid gap-8 md:grid-cols-2">{data.videos.map(v=><article key={v.id}>{playing.includes(v.id)?<iframe className="w-full aspect-video rounded-xl" src={v.embed_url+"?autoplay=0"} title={v.title} allowFullScreen/>:<button type="button" aria-label={"Watch video: "+v.title} className="group relative w-full aspect-video rounded-xl overflow-hidden bg-primary text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary" onClick={()=>setPlaying([...playing,v.id])}><img className="absolute inset-0 w-full h-full object-cover opacity-60" src={"https://i.ytimg.com/vi/"+v.video_id+"/hqdefault.jpg"} alt=""/><span className="relative inline-flex h-16 w-16 items-center justify-center rounded-full bg-primary shadow-lg transition-transform group-hover:scale-110"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="h-8 w-8"><path d="M8 5v14l11-7z" /></svg></span></button>}<h3 className="font-bold text-primary mt-3">{v.title}</h3><a href={v.watch_url} target="_blank" rel="noopener noreferrer" className="text-accent underline">Watch on YouTube</a></article>)}</div></section>}
+ </div>;
+}

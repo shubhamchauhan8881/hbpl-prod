@@ -57,23 +57,24 @@ const social = [
 
 export default function Footer() {
   return (
-		<footer className="relative bg-ds-base border-t border-ds-border overflow-hidden">
+		<footer className="relative bg-[#fafaf7] border-t-[3px] border-accent text-slate-700">
 			{/* Ambient glow */}
-			<div className="absolute top-0 left-1/2 -translate-x-1/2 w-150 h-50 bg-ds-purple/10 blur-[100px] pointer-events-none" />
+			
 
-			<div className="relative max-w-7xl mx-auto px-6 md:px-8 pt-16 pb-8">
+			<div className="relative max-w-7xl mx-auto px-6 md:px-8 pt-14 pb-28">
 				{/* Top grid */}
-				<div className="grid grid-cols-1 md:grid-cols-5 gap-10 pb-10 border-b border-ds-border">
+				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.8fr_0.8fr_1.2fr_1.3fr] gap-x-8 gap-y-10 pb-10 border-b border-slate-200">
 					{/* Brand */}
 					<div className="md:col-span-1 flex flex-col gap-5">
-						<Link href="/" className="inline-block">
+						<Link href="/" className="inline-flex items-center gap-2 self-start">
 							<img
 								src="/hbpl_logo-removebg-preview.png"
 								alt="HBPL Community"
-								className="h-28 w-auto object-contain "
+								className="h-10 w-auto object-contain"
 							/>
+						<span className="font-heading font-extrabold text-[18px] text-primary tracking-tight">HBPL</span>
 						</Link>
-						<p className="text-ds-text-muted text-[13px] leading-[1.8]">
+						<p className="text-slate-600 text-[13px] leading-[1.8]">
 							Harpur Belahi Premier League — where cricket passion
 							meets excellence. Join us for the most exciting
 							tournament of the year.
@@ -86,7 +87,7 @@ export default function Footer() {
 									target="_blank"
 									rel="noopener noreferrer"
 									aria-label={s.label}
-									className="w-9 h-9 rounded-xl glass flex items-center justify-center text-ds-text-muted hover:text-ds-lavender hover:border-ds-border-soft transition-colors"
+									className="w-11 h-11 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-600 hover:text-primary hover:border-primary transition-colors"
 								>
 									{s.icon}
 								</a>
@@ -96,7 +97,7 @@ export default function Footer() {
 
 					{/* Quick Links */}
 					<div className="flex flex-col gap-4">
-						<h4 className="text-[11px] font-semibold tracking-widest uppercase text-ds-text-subtle">
+						<h4 className="text-[11px] font-semibold tracking-widest uppercase text-primary">
 							Navigation
 						</h4>
 						<ul className="flex flex-col gap-3">
@@ -104,7 +105,7 @@ export default function Footer() {
 								<li key={l.href}>
 									<Link
 										href={l.href}
-										className="text-ds-text-muted text-[13px] hover:text-ds-text transition-colors"
+										className="text-slate-600 text-[13px] hover:text-primary transition-colors"
 									>
 										{l.label}
 									</Link>
@@ -115,7 +116,7 @@ export default function Footer() {
 
 					{/* Programmes */}
 					<div className="flex flex-col gap-4">
-						<h4 className="text-[11px] font-semibold tracking-widest uppercase text-ds-text-subtle">
+						<h4 className="text-[11px] font-semibold tracking-widest uppercase text-primary">
 							Programmes
 						</h4>
 						<ul className="flex flex-col gap-3">
@@ -123,7 +124,7 @@ export default function Footer() {
 								<li key={l.href}>
 									<Link
 										href={l.href}
-										className="text-ds-text-muted text-[13px] hover:text-ds-text transition-colors"
+										className="text-slate-600 text-[13px] hover:text-primary transition-colors"
 									>
 										{l.label}
 									</Link>
@@ -134,7 +135,7 @@ export default function Footer() {
 
 					{/* Contact */}
 					<div className="flex flex-col gap-4">
-						<h4 className="text-[11px] font-semibold tracking-widest uppercase text-ds-text-subtle">
+						<h4 className="text-[11px] font-semibold tracking-widest uppercase text-primary">
 							Contact Us
 						</h4>
 						<ul className="flex flex-col gap-4">
@@ -145,7 +146,7 @@ export default function Footer() {
 									fill="none"
 									stroke="currentColor"
 									strokeWidth={1.8}
-									className="w-4 h-4 text-ds-lavender shrink-0 mt-0.5"
+									className="w-4 h-4 text-primary shrink-0 mt-0.5"
 								>
 									<path
 										strokeLinecap="round"
@@ -158,7 +159,7 @@ export default function Footer() {
 										d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"
 									/>
 								</svg>
-								<span className="text-ds-text-muted text-[13px] leading-relaxed">
+								<span className="text-slate-600 text-[13px] leading-relaxed">
 									Harpur Belahi, near Panchayat Bhawan,
 									<br />
 									Kushinagar U.P.
@@ -171,7 +172,7 @@ export default function Footer() {
 									fill="none"
 									stroke="currentColor"
 									strokeWidth={1.8}
-									className="w-4 h-4 text-ds-lavender shrink-0 mt-0.5"
+									className="w-4 h-4 text-primary shrink-0 mt-0.5"
 								>
 									<path
 										strokeLinecap="round"
@@ -182,12 +183,12 @@ export default function Footer() {
 								<div className="flex flex-col gap-0.5">
 									<a
 										href="tel:+916388735208"
-										className="text-ds-text-muted text-[13px] hover:text-ds-text transition-colors tabular-nums"
+										className="text-slate-600 text-[13px] hover:text-primary transition-colors tabular-nums"
 									>
 										+91 6388 735 208
 									</a>
-									{/* <a href="tel:+918543042960" className="text-ds-text-muted text-[13px] hover:text-ds-text transition-colors tabular-nums">85430 42960, 97921 57285</a> */}
-									{/* <a href="tel:+916392843291" className="text-ds-text-muted text-[13px] hover:text-ds-text transition-colors tabular-nums">63928 43291, 88741 02613</a> */}
+									{/* <a href="tel:+918543042960" className="text-slate-600 text-[13px] hover:text-primary transition-colors tabular-nums">85430 42960, 97921 57285</a> */}
+									{/* <a href="tel:+916392843291" className="text-slate-600 text-[13px] hover:text-primary transition-colors tabular-nums">63928 43291, 88741 02613</a> */}
 								</div>
 							</li>
 							{/* Email */}
@@ -197,7 +198,7 @@ export default function Footer() {
 									fill="none"
 									stroke="currentColor"
 									strokeWidth={1.8}
-									className="w-4 h-4 text-ds-lavender shrink-0"
+									className="w-4 h-4 text-primary shrink-0"
 								>
 									<rect
 										x="2"
@@ -214,7 +215,7 @@ export default function Footer() {
 								</svg>
 								<a
 									href="mailto:myhbpl@gmail.com"
-									className="text-ds-text-muted text-[13px] hover:text-ds-text transition-colors"
+									className="text-slate-600 text-[13px] hover:text-primary transition-colors"
 								>
 									myhbpl@gmail.com
 								</a>
@@ -224,10 +225,10 @@ export default function Footer() {
 
 					{/* Newsletter */}
 					<div className="flex flex-col gap-4">
-						<h4 className="text-[11px] font-semibold tracking-widest uppercase text-ds-text-subtle">
+						<h4 className="text-[11px] font-semibold tracking-widest uppercase text-primary">
 							Newsletter
 						</h4>
-						<p className="text-ds-text-muted text-[13px] leading-relaxed">
+						<p className="text-slate-600 text-[13px] leading-relaxed">
 							Get updates on upcoming exams and community events.
 						</p>
 						<NewsletterForm />
@@ -236,10 +237,10 @@ export default function Footer() {
 
 				{/* Bottom bar */}
 				<div className="flex flex-col md:flex-row items-center justify-between gap-3 pt-6">
-					<p className="text-ds-text-subtle text-[12px]">
+					<p className="text-primary text-[12px]">
 						© 2026 HBPL Community.
 					</p>
-					<p className="text-ds-text-subtle text-[12px] hover:text-ds-text-muted transition-colors">
+					<p className="text-primary text-[12px] hover:text-slate-600 transition-colors">
 						Crafted with ❤️ by{" "}
 						<a
 							href="https://www.jstechnova.in"
@@ -250,12 +251,12 @@ export default function Footer() {
 							JS Technova
 						</a>
 					</p>
-					<div className="flex items-center gap-5">
+					<div className="flex flex-wrap justify-center items-center gap-5">
 						<a
 							href="https://wa.me/916388735208"
 							target="_blank"
 							rel="noopener noreferrer"
-							className="text-ds-text-subtle text-[12px] hover:text-ds-text-muted transition-colors"
+							className="text-primary text-[12px] hover:text-slate-600 transition-colors"
 						>
 							WhatsApp
 						</a>
@@ -263,7 +264,7 @@ export default function Footer() {
 							<a
 								key={t}
 								href="#"
-								className="text-ds-text-subtle text-[12px] hover:text-ds-text-muted transition-colors"
+								className="text-primary text-[12px] hover:text-slate-600 transition-colors"
 							>
 								{t}
 							</a>

@@ -13,6 +13,7 @@ from django.contrib.auth import authenticate
 from django.core import signing
 from django.core.files.base import ContentFile
 from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from rest_framework import generics, status, filters
 from rest_framework.authentication import TokenAuthentication
@@ -2235,8 +2236,9 @@ class ActiveMatchView(APIView):
 # ── Events (public + admin) ───────────────────────────────────────────────────
 
 class EventListView(generics.ListAPIView):
-    queryset = Event.objects.filter(is_published=True)
+    queryset = Event.objects.filter(is_published=True, is_archived=False).order_by("date")
     serializer_class = None  # assigned below
+    pagination_class = None
 
     def get_serializer_class(self):
         from .serializers import EventSerializer
@@ -2247,6 +2249,7 @@ class AdminEventListCreateView(generics.ListCreateAPIView):
     authentication_classes = [TokenAuthentication]
     permission_classes = [IsStaffUser]
     queryset = Event.objects.all()
+    pagination_class = None
 
     def get_serializer_class(self):
         from .serializers import EventSerializer
@@ -2262,7 +2265,7 @@ class AdminEventListCreateView(generics.ListCreateAPIView):
         })
 
 
-class AdminEventDetailView(generics.RetrieveUpdateDestroyAPIView):
+class AdminEventDetailView(generics.RetrieveUpdateAPIView):
     authentication_classes = [TokenAuthentication]
     permission_classes = [IsStaffUser]
     queryset = Event.objects.all()
@@ -2279,6 +2282,22 @@ class AdminEventDetailView(generics.RetrieveUpdateDestroyAPIView):
             "action": "updated",
             "event": ES(event).data,
         })
+
+
+class AdminEventStatusView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsStaffUser]
+
+    def post(self, request, pk):
+        event = get_object_or_404(Event, pk=pk)
+        action = request.data.get("action")
+        if action not in ("publish", "unpublish", "archive"):
+            return Response({"action": "Choose Publish, Unpublish, or Archive."}, status=400)
+        event.is_published = action == "publish"
+        event.is_archived = action == "archive"
+        event.save(update_fields=["is_published", "is_archived"])
+        from .serializers import EventSerializer
+        return Response(EventSerializer(event, context={"request": request}).data)
 
 
 # ── CricketTeam (public list + admin CRUD) ────────────────────────────────────

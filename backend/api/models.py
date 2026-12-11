@@ -131,6 +131,11 @@ class GalleryImage(models.Model):
     title = models.CharField(max_length=200)
     category = models.CharField(max_length=50, choices=CATEGORY_CHOICES)
     image = models.ImageField(upload_to="gallery/", blank=True, null=True)
+    private_image = models.ImageField(upload_to="gallery/originals/", storage=private_volunteer_storage, blank=True)
+    thumbnail = models.ImageField(upload_to="gallery/thumbnails/", storage=private_volunteer_storage, blank=True)
+    is_published = models.BooleanField(default=True)
+    event = models.ForeignKey("Event", null=True, blank=True, on_delete=models.SET_NULL, related_name="gallery_photos")
+    upload_key = models.UUIDField(null=True, blank=True, unique=True)
 
     def __str__(self):
         return self.title
@@ -855,16 +860,23 @@ class Event(models.Model):
     CATEGORY_CHOICES = [
         ("exam", "Exam"),
         ("cricket", "Cricket"),
+        ("academic", "Academic"),
         ("workshop", "Workshop"),
         ("community", "Community"),
+        ("volunteer", "Volunteer"),
     ]
 
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     date = models.DateTimeField()
+    end_date = models.DateTimeField(null=True, blank=True)
     location = models.CharField(max_length=200, blank=True)
+    poster = models.ImageField(upload_to="events/posters/", null=True, blank=True)
+    action_label = models.CharField(max_length=60, blank=True)
+    action_url = models.CharField(max_length=500, blank=True)
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default="community")
     is_published = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -896,3 +908,29 @@ class Sponsor(models.Model):
 
     def __str__(self):
         return self.business_name
+
+
+class HomepageTopper(models.Model):
+    competition_year = models.PositiveSmallIntegerField(default=2026)
+    rank = models.PositiveSmallIntegerField()
+    student_name = models.CharField(max_length=200)
+    class_name = models.CharField(max_length=80)
+    school_name = models.CharField(max_length=250)
+    photo = models.ImageField(upload_to="homepage/toppers/", blank=True)
+    photo_permission_confirmed = models.BooleanField(default=False)
+    status = models.CharField(max_length=12, choices=Sponsor.STATUS_CHOICES, default="draft")
+
+    class Meta:
+        ordering = ["competition_year", "rank"]
+        constraints = [models.UniqueConstraint(fields=["competition_year", "rank"], name="unique_homepage_topper_year_rank"), models.CheckConstraint(condition=models.Q(rank__gte=1, rank__lte=10), name="homepage_topper_rank_1_10")]
+
+
+class HomepageVideo(models.Model):
+    year = models.PositiveSmallIntegerField(default=2026)
+    title = models.CharField(max_length=200)
+    video_id = models.CharField(max_length=11)
+    display_order = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=Sponsor.STATUS_CHOICES, default="draft")
+
+    class Meta:
+        ordering = ["display_order", "id"]

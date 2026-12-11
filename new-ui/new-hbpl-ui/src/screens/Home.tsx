@@ -1,4 +1,5 @@
 import Link from "next/link";
+import HomepageHighlights from "../components/HomepageHighlights";
 import LiveCricketWidget from "../components/LiveCricketWidget";
 
 /* ─── DATA ─────────────────────────────────────────────────────── */
@@ -269,6 +270,7 @@ export default function Home() {
           4. VOICES OF HBPL — testimonials
           — Light gray bg, 3 quote cards
       ══════════════════════════════════════════════ */}
+      <HomepageHighlights />
       <section className="bg-section py-20">
         <div className="max-w-7xl mx-auto px-8">
           {/* Header */}
