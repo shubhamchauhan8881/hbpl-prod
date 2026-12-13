@@ -59,8 +59,8 @@ module.exports = {
     },
     {
       name: "hbpl-prod-django",
-      script: path.join(root, "backend", ".venv", "bin", "gunicorn"),
-      args: `hbpl_project.asgi:application -k uvicorn.workers.UvicornWorker --bind 127.0.0.1:${djangoPort} --workers 2 --timeout 120`,
+      script: path.join(root, "backend", ".venv", "bin", "daphne"),
+      args: `-b 127.0.0.1 -p ${djangoPort} hbpl_project.asgi:application`,
       cwd: `${root}/backend`,
       interpreter: "none",
       env,
