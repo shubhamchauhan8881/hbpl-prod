@@ -59,7 +59,7 @@ module.exports = {
     },
     {
       name: "hbpl-prod-django",
-      script: `${root}/.venv/bin/gunicorn`,
+      script: path.join(root, "backend", ".venv", "bin", "gunicorn"),
       args: `hbpl_project.asgi:application -k uvicorn.workers.UvicornWorker --bind 127.0.0.1:${djangoPort} --workers 2 --timeout 120`,
       cwd: `${root}/backend`,
       interpreter: "none",
@@ -70,7 +70,7 @@ module.exports = {
     },
     {
       name: "hbpl-prod-celery",
-      script: `${root}/.venv/bin/celery`,
+      script: path.join(root, "backend", ".venv", "bin", "celery"),
       args: "-A hbpl_project worker --loglevel=INFO --concurrency=1",
       cwd: `${root}/backend`,
       interpreter: "none",
