@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    @page { size: A4 landscape; margin: 15mm; }
+    @font-face { font-family: HBPLHindi; src: url("{{ devanagari_font_data_uri }}"); }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #18233a; font: 14px Arial, sans-serif; text-align: center; }
+    .certificate { border: 7px double #173b7a; min-height: 180mm; padding: 28px 38px; position: relative; }
+    .eyebrow { color: #a16b0c; font-size: 12px; font-weight: bold; letter-spacing: 4px; margin: 0 0 12px; text-transform: uppercase; }
+    h1 { color: #173b7a; font: bold 32px Georgia, serif; margin: 0 0 12px; }
+    .intro { color: #53627b; font-size: 15px; margin: 22px 0 8px; }
+    .name { border-bottom: 1px solid #c7a65b; color: #172033; display: inline-block; font: bold 30px Georgia, serif; margin: 0 auto 16px; min-width: 420px; padding: 0 24px 8px; }
+    .details { color: #53627b; line-height: 1.7; margin: 8px auto; max-width: 660px; }
+    .highlight { color: #173b7a; font-weight: bold; }
+    .footer { color: #63708a; display: flex; justify-content: space-between; margin-top: 34px; }
+    .sign { border-top: 1px solid #8993a4; min-width: 190px; padding-top: 7px; }
+    .hindi { font-family: HBPLHindi, Arial, sans-serif; }
+  </style>
+</head>
+<body>
+  <main class="certificate">
+    <p class="eyebrow">Harpur Belahi Premier League</p>
+    <h1>{% if position_rank %}Certificate of Achievement{% else %}Certificate of Participation{% endif %}</h1>
+    <p class="intro">This certificate is proudly presented to</p>
+    <div class="name">{{ student_name }}</div>
+    <p class="details">
+      for {% if position_rank %}earning <span class="highlight">{{ position_rank }}</span> place in{% else %}participating in{% endif %}
+      <span class="highlight">{{ exam_name }}</span>{% if exam_session %}, {{ exam_session }}{% endif %}.
+      {% if student_class %}<br>Class: <span class="highlight">{{ student_class }}</span>{% endif %}
+      {% if school_name %}<br>School: <span class="highlight">{{ school_name }}</span>{% endif %}
+    </p>
+    {% if completion_date %}<p class="details">Completed on <span class="highlight">{{ completion_date }}</span>.</p>{% endif %}
+    <p class="details hindi">प्रमाणपत्र संख्या: {{ certificate_number }}</p>
+    <div class="footer">
+      <div class="sign">Issue date: {{ issue_date }}</div>
+      <div class="sign">HBPL Organizer</div>
+    </div>
+  </main>
+</body>
+</html>

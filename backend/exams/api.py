@@ -1601,8 +1601,11 @@ def _issue_application_number(exam):
     number = sequence.next_number
     sequence.next_number = number + 1
     sequence.save(update_fields=["next_number"])
-    prefix = exam.application_prefix or (exam.code or exam.slug).upper().replace("-", "")[:20]
-    return f"{prefix}-{number:05d}"
+    year = getattr(getattr(exam, "exam_date", None), "year", None) or timezone.localdate().year
+    default_prefix = f"HBPL{year % 100:02d}"
+    raw_prefix = exam.application_prefix or default_prefix
+    prefix = re.sub(r"[^A-Z0-9]", "", raw_prefix.upper())[:20] or default_prefix
+    return f"{prefix}{number:04d}"
 
 
 def _cashfree_request(method, path, payload=None):

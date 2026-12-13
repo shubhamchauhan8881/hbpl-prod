@@ -1,8 +1,10 @@
 const fs = require("fs");
 const path = require("path");
 
-const root = "/var/www/hbpl";
-const envPath = path.join(root, ".env");
+const root = process.env.HBPL_ROOT || path.resolve(__dirname);
+const envPath = process.env.HBPL_ENV_PATH || path.join(root, ".env");
+const nextPort = process.env.HBPL_NEXT_PORT || "3001";
+const djangoPort = process.env.HBPL_DJANGO_PORT || "8003";
 
 function loadEnv(file) {
   if (!fs.existsSync(file)) {
@@ -34,15 +36,20 @@ function loadEnv(file) {
   );
 }
 
-const env = loadEnv(envPath);
+const env = {
+  ...loadEnv(envPath),
+  NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || "https://myhbpl.org",
+  PRIVATE_MEDIA_ROOT:
+    process.env.PRIVATE_MEDIA_ROOT || "/var/www/hbpl/backend/private_media",
+};
 
 module.exports = {
   apps: [
     {
-      name: "hbpl-nextjs",
+      name: "hbpl-prod-nextjs",
       script: "./node_modules/next/dist/bin/next",
-      args: "start -p 3000",
-      cwd: `${root}/new-ui/new-hbpl-ui`,
+      args: `start -p ${nextPort}`,
+      cwd: `${root}/frontend`,
       interpreter: "none",
       env: { ...env, NODE_ENV: "production" },
       autorestart: true,
@@ -51,9 +58,9 @@ module.exports = {
       max_memory_restart: "300M",
     },
     {
-      name: "hbpl-django",
+      name: "hbpl-prod-django",
       script: `${root}/.venv/bin/gunicorn`,
-      args: "hbpl_project.asgi:application -k uvicorn.workers.UvicornWorker --bind 127.0.0.1:8002 --workers 2 --timeout 120",
+      args: `hbpl_project.asgi:application -k uvicorn.workers.UvicornWorker --bind 127.0.0.1:${djangoPort} --workers 2 --timeout 120`,
       cwd: `${root}/backend`,
       interpreter: "none",
       env,
@@ -62,7 +69,7 @@ module.exports = {
       watch: false,
     },
     {
-      name: "hbpl-celery",
+      name: "hbpl-prod-celery",
       script: `${root}/.venv/bin/celery`,
       args: "-A hbpl_project worker --loglevel=INFO --concurrency=1",
       cwd: `${root}/backend`,

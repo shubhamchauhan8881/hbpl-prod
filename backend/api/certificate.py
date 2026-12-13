@@ -26,11 +26,8 @@ except ImportError:
 # ---------------------------------------------------------------------------
 # Template paths
 # ---------------------------------------------------------------------------
-RANK_TEMPLATE_PATH = os.path.join(
-    settings.BASE_DIR, "static", "assets", "HBPL Comp Certificate2.pdf"
-)
-PARTICIPATION_TEMPLATE_PATH = os.path.join(
-    settings.BASE_DIR, "static", "assets", "HBPL Paricipation  Certificate.pdf"
+DEFAULT_TEMPLATE_PATH = os.path.join(
+    os.path.dirname(__file__), "templates", "documents", "default_certificate.html"
 )
 DEVANAGARI_FONT_PATH = os.path.join(
     settings.BASE_DIR, "api", "assets", "fonts", "NotoSansDevanagari-Regular.ttf"
@@ -219,7 +216,7 @@ def generate_participation_certificate(
     template file is missing or pypdf is unavailable.
     """
     rank = getattr(result, "rank", None) if result else getattr(registration, "rank", None)
-    template_path = template_path or (RANK_TEMPLATE_PATH if rank is not None else PARTICIPATION_TEMPLATE_PATH)
+    template_path = template_path or DEFAULT_TEMPLATE_PATH
     if not os.path.exists(template_path):
         raise RuntimeError(f"Certificate template not found at: {template_path}")
 

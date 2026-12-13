@@ -1,12 +1,12 @@
 from django.db import models, transaction
 from django.db.models import Max
 from django.conf import settings
-from django.core.files.storage import FileSystemStorage
 from cryptography.fernet import Fernet, InvalidToken
 import base64
 import hashlib
+from core.storage import PrivateMediaStorage
 
-private_volunteer_storage = FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT)
+private_volunteer_storage = PrivateMediaStorage()
 
 
 class Complaint(models.Model):
@@ -252,7 +252,7 @@ class TeamRegistration(models.Model):
 
 
 class ExamRegistration(models.Model):
-    ROLL_PREFIX = "HBPL2026"
+    ROLL_PREFIX = "HBPL26"
 
     class ResultStatus(models.TextChoices):
         PENDING = "pending", "Pending"

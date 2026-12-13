@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    @page { size: A4; margin: 14mm; }
+    @font-face { font-family: HBPLHindi; src: url("{{ devanagari_font_data_uri }}"); }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #172033; font: 12px Arial, sans-serif; }
+    .card { border: 2px solid #173b7a; padding: 24px; min-height: 250mm; }
+    header { border-bottom: 2px solid #e6a82e; padding-bottom: 14px; text-align: center; }
+    h1 { color: #173b7a; font-size: 22px; margin: 0 0 8px; }
+    h2 { color: #173b7a; font-size: 15px; letter-spacing: 2px; margin: 0; }
+    .session { color: #53627b; margin: 7px 0 0; }
+    .student { display: flex; gap: 18px; margin: 24px 0; }
+    .photo { width: 92px; height: 112px; border: 1px solid #cbd2df; object-fit: cover; }
+    .details { flex: 1; }
+    .row { border-bottom: 1px solid #e0e5ed; padding: 9px 0; }
+    .label { color: #63708a; display: inline-block; width: 132px; }
+    .value { color: #172033; font-weight: bold; }
+    .exam { background: #f2f5fa; border-radius: 6px; margin-top: 18px; padding: 14px; }
+    .exam h3 { color: #173b7a; margin: 0 0 9px; font-size: 13px; }
+    .address { font-family: HBPLHindi, Arial, sans-serif; }
+    .signature { border-top: 1px solid #8893a5; color: #63708a; margin: 65px 0 0 auto; padding-top: 7px; text-align: center; width: 180px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <header>
+      <h1>{{ exam_name }}</h1>
+      <h2>ADMIT CARD</h2>
+      {% if exam_session %}<p class="session">{{ exam_session }}</p>{% endif %}
+    </header>
+    <section class="student">
+      {% if student_photo_data_uri %}<img class="photo" src="{{ student_photo_data_uri }}" alt="Student photo">{% endif %}
+      <div class="details">
+        <div class="row"><span class="label">Student name</span><span class="value">{{ student_name }}</span></div>
+        <div class="row"><span class="label">Application / roll no.</span><span class="value">{{ application_number }}</span></div>
+        <div class="row"><span class="label">Class</span><span class="value">{{ student_class }}</span></div>
+        <div class="row"><span class="label">Date of birth</span><span class="value">{{ student_dob }}</span></div>
+        <div class="row"><span class="label">School</span><span class="value">{{ school_name }}</span></div>
+      </div>
+    </section>
+    <section class="exam">
+      <h3>Examination details</h3>
+      <div class="row"><span class="label">Date</span><span class="value">{{ exam_weekday }} {{ exam_date }}</span></div>
+      <div class="row"><span class="label">Reporting time</span><span class="value">{{ reporting_time }}</span></div>
+      <div class="row"><span class="label">Exam time</span><span class="value">{{ exam_time }}</span></div>
+      <div class="row"><span class="label">Duration</span><span class="value">{{ exam_duration }}</span></div>
+      <div class="row"><span class="label">Centre</span><span class="value">{{ centre_name }}</span></div>
+      <div class="row"><span class="label">Centre address</span><span class="value address">{{ centre_address|linebreaksbr }}</span></div>
+    </section>
+    {% if student_signature_data_uri %}<img src="{{ student_signature_data_uri }}" alt="Student signature" style="display:block;max-width:150px;max-height:50px;margin:25px 0 0 auto">{% endif %}
+    <div class="signature">Authorized signature</div>
+  </main>
+</body>
+</html>

@@ -24,10 +24,10 @@ except ImportError:
     _PYPDF_AVAILABLE = False
 
 # ---------------------------------------------------------------------------
-# Template path
+# Default HTML template used when an exam has no uploaded document template.
 # ---------------------------------------------------------------------------
 TEMPLATE_PATH = os.path.join(
-    settings.BASE_DIR, "static", "assets", "HBPL ADMIT CARD1.pdf"
+    os.path.dirname(__file__), "templates", "documents", "default_admit_card.html"
 )
 DEVANAGARI_FONT_PATH = os.path.join(
     settings.BASE_DIR, "api", "assets", "fonts", "NotoSansDevanagari-Regular.ttf"
@@ -231,10 +231,9 @@ def _render_html_admit_card(registration, template_path, exam=None) -> bytes:
 
 def generate_admit_card(registration, template_path=None, exam=None) -> bytes:
     """
-    Generate an admit card PDF for *registration* by overlaying the student's
-    data onto the HBPL admit card template.
+    Generate an admit card PDF for *registration* from an HTML or PDF template.
 
-    Supports staff-authored Django HTML templates and existing PDF templates.
+    Uses the API-owned HTML template when no exam template is configured.
     Returns the resulting PDF as raw bytes.
     """
     template_path = template_path or TEMPLATE_PATH

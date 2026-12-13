@@ -2,6 +2,8 @@
 
 Audit date: 28 September 2026
 
+Status update (13 December 2026): `frontend/hbpl` has been removed, and the active app from `new-ui/new-hbpl-ui` now lives directly in `frontend/`. Historical references below describe the repository at the audit date.
+
 Scope: existing Django backend, both Next.js frontends, legacy Django templates, examination creation, registration, student/admin workflows, content, files, notifications, and the proposed multi-session/multi-exam direction.
 
 This report is intentionally an audit only. It does not change application code or database data.
