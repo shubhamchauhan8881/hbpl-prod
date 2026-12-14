@@ -14,6 +14,7 @@ urlpatterns = [
     path("staff/question-papers/<int:pk>/finalize/", question_papers.StaffPaperFinalize.as_view()),
     path("staff/question-papers/<int:pk>/pdf/<str:kind>/", question_papers.StaffPaperPDF.as_view()),
     path("exam-sessions/", api.PublicSessionListView.as_view(), name="public-exam-sessions"),
+    path("result-sessions/", api.PublicResultSessionListView.as_view(), name="public-result-sessions"),
     path("schools/", api.PublicSchoolListView.as_view(), name="public-exam-schools"),
     path("exams/", api.PublicExamListView.as_view(), name="public-exams"),
     path("exams/<slug:slug>/", api.PublicExamDetailView.as_view(), name="public-exam-detail"),

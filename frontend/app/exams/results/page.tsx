@@ -10,7 +10,7 @@ import {
   type ExamResult,
 } from "@/src/lib/api";
 import { downloadPublicExamDocument } from "@/src/lib/exams-api";
-import { fetchPublicSessions, type ExaminationSession } from "@/src/lib/exams-api";
+import { fetchPublicSessions, type ResultSession } from "@/src/lib/exams-api";
 
 export default function ExamResultsPage() {
   const [rollNumber, setRollNumber] = useState("");
@@ -20,7 +20,7 @@ export default function ExamResultsPage() {
   const [result, setResult] = useState<ExamResult | null>(null);
   const [dlLoading, setDlLoading] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [sessions, setSessions] = useState<ExaminationSession[]>([]);
+  const [sessions, setSessions] = useState<ResultSession[]>([]);
   const [sessionId, setSessionId] = useState("");
 
   useEffect(() => { fetchPublicSessions().then(setSessions).catch(() => setSessions([])); }, []);
@@ -32,7 +32,7 @@ export default function ExamResultsPage() {
     setResult(null);
     setLoading(true);
     try {
-      const data = await lookupExamResult({ roll_number: rollNumber.trim().toUpperCase(), date_of_birth: dob, ...(sessionId ? { session_id: Number(sessionId) } : {}) });
+      const data = await lookupExamResult({ roll_number: rollNumber.trim().toUpperCase(), date_of_birth: dob, ...(sessionId ? { session_id: sessionId === "legacy" ? "legacy" : Number(sessionId) } : {}) });
       setResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No record found. Check your roll number and date of birth.");

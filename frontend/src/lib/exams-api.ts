@@ -11,6 +11,7 @@ export interface ExaminationSession {
   created_at: string;
   updated_at: string;
 }
+export interface ResultSession { id: number | "legacy"; name: string; code: string }
 
 export interface ExamCentre {
   id: number;
@@ -82,8 +83,8 @@ export async function deleteStaffExamPrize(adminToken: string, examId: number, p
   const response = await fetch(`${API}/api/v1/staff/exams/${examId}/prizes/${prizeId}/`, { method: "DELETE", headers: authHeaders(adminToken), cache: "no-store" });
   if (!response.ok) throw new Error("Unable to remove prize entry.");
 }
-export async function fetchPublicSessions(): Promise<ExaminationSession[]> {
-  return listPayload(await publicRequest<ExaminationSession[] | { results?: ExaminationSession[] }>("/api/v1/exam-sessions/"));
+export async function fetchPublicSessions(): Promise<ResultSession[]> {
+  return listPayload(await publicRequest<ResultSession[] | { results?: ResultSession[] }>("/api/v1/result-sessions/"));
 }
 
 export interface SeatingRoom { label: string; desks: Array<{ label: string; capacity: number }> }

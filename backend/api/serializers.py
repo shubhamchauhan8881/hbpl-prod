@@ -240,7 +240,18 @@ class ExamRegistrationCreateSerializer(serializers.ModelSerializer):
 class ExamResultLookupSerializer(serializers.Serializer):
     roll_number = serializers.CharField(max_length=50)
     date_of_birth = serializers.DateField()
-    session_id = serializers.IntegerField(required=False, min_value=1)
+    session_id = serializers.CharField(required=False, max_length=30)
+
+    def validate_session_id(self, value):
+        if value == "legacy":
+            return value
+        try:
+            session_id = int(value)
+        except (TypeError, ValueError):
+            raise serializers.ValidationError("Select a valid examination session.")
+        if session_id < 1:
+            raise serializers.ValidationError("Select a valid examination session.")
+        return session_id
 
     def validate_roll_number(self, value):
         return value.strip().upper()

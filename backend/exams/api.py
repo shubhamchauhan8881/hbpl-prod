@@ -902,6 +902,18 @@ class PublicSessionListView(generics.ListAPIView):
     queryset = ExaminationSession.objects.filter(is_active=True, is_published=True)
 
 
+class PublicResultSessionListView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, *args, **kwargs):
+        sessions = ExaminationSession.objects.filter(is_published=True).order_by("-sort_order", "-created_at")
+        data = [{"id": session.id, "code": session.code, "name": session.name} for session in sessions]
+        from api.models import ExamRegistration
+        if ExamRegistration.objects.filter(result_status=ExamRegistration.ResultStatus.PUBLISHED).exists():
+            data.append({"id": "legacy", "code": "legacy-2026", "name": "2026 · Legacy results"})
+        return Response(data)
+
+
 class PublicSchoolListView(generics.ListAPIView):
     permission_classes = [AllowAny]
     serializer_class = SchoolSuggestionSerializer
