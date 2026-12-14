@@ -537,6 +537,24 @@ export async function updateStaffExam(adminToken: string, id: number, data: Exam
   return normalizeManagedExam(await request<ManagedExam>(adminToken, `/api/v1/staff/exams/${id}/`, { method: "PATCH", body: examFormData(data) }));
 }
 
+export async function previewStaffExamTemplate(
+  adminToken: string,
+  examId: number,
+  kind: "admit-card" | "certificate",
+  template?: File | null,
+): Promise<Blob> {
+  const form = new FormData();
+  if (template) form.append("template", template);
+  const response = await fetch(`${API}/api/v1/staff/exams/${examId}/template-preview/${kind}/`, {
+    method: "POST", headers: authHeaders(adminToken), body: form, cache: "no-store",
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(typeof body.detail === "string" ? body.detail : "Unable to preview this template.");
+  }
+  return response.blob();
+}
+
 export async function deleteStaffExam(adminToken: string, id: number): Promise<void> {
   await request<void>(adminToken, `/api/v1/staff/exams/${id}/`, { method: "DELETE" });
 }

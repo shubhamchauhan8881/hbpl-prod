@@ -16,6 +16,7 @@ import {
   fetchStaffExams,
   fetchStaffSessions,
   ManagedExam,
+  previewStaffExamTemplate,
   updateStaffExam,
   updateStaffSession,
 } from "@/src/lib/exams-api";
@@ -49,6 +50,8 @@ export default function StaffExamsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [templatePreview, setTemplatePreview] = useState<{ url: string; title: string } | null>(null);
+  const [previewLoading, setPreviewLoading] = useState<"admit-card" | "certificate" | null>(null);
 
   const adminToken = token();
 
@@ -112,6 +115,7 @@ export default function StaffExamsPage() {
   }
 
   function beginCreate() {
+    closeTemplatePreview();
     setEditingExam(null);
     setDescriptionEditorKey((key) => key + 1);
     setExamForm({ ...emptyExam, session_id: sessions[0]?.id ?? 0 });
@@ -119,6 +123,7 @@ export default function StaffExamsPage() {
   }
 
   function beginEdit(exam: ManagedExam) {
+    closeTemplatePreview();
     setEditingExam(exam);
     setDescriptionEditorKey((key) => key + 1);
     setExamForm({
@@ -133,6 +138,32 @@ export default function StaffExamsPage() {
       admit_card_template: null, certificate_template: null,
     });
     setMessage("");
+  }
+
+  function closeTemplatePreview() {
+    setTemplatePreview((current) => {
+      if (current) URL.revokeObjectURL(current.url);
+      return null;
+    });
+  }
+
+  async function previewTemplate(kind: "admit-card" | "certificate") {
+    if (!editingExam) return;
+    closeTemplatePreview();
+    setPreviewLoading(kind);
+    setError("");
+    try {
+      const selectedFile = kind === "admit-card" ? examForm.admit_card_template : examForm.certificate_template;
+      const pdf = await previewStaffExamTemplate(adminToken, editingExam.id, kind, selectedFile);
+      setTemplatePreview((current) => {
+        if (current) URL.revokeObjectURL(current.url);
+        return { url: URL.createObjectURL(pdf), title: kind === "admit-card" ? "Admit card preview" : "Certificate preview" };
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to preview this template.");
+    } finally {
+      setPreviewLoading(null);
+    }
   }
 
   async function saveSession(event: FormEvent) {
@@ -252,8 +283,22 @@ export default function StaffExamsPage() {
 
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2 flex items-baseline gap-2 border-b border-[#f0f0ec] pb-2"><span className="text-[10px] font-bold text-[#b28a43]">05</span><h3 className="text-[12px] font-bold text-[#344258]">Documents & publication</h3></div>
-                <label className={`${labelClass} rounded-xl border border-dashed border-[#d7d9d8] bg-[#fafaf7] p-4`}>Admit card template<input type="file" accept="application/pdf,.pdf,text/html,.html,.htm" onChange={(e) => setField("admit_card_template", e.target.files?.[0] ?? null)} className="mt-3 block w-full text-[11px] font-normal" /><span className="mt-1 block text-[10px] font-normal text-[#778293]">PDF or HTML. HTML placeholders: {'{{ student_name }}'}, {'{{ application_number }}'}, {'{{ student_class }}'}, {'{{ student_dob }}'}, {'{{ school_name }}'}, {'{{ exam_name }}'}, {'{{ exam_session }}'}, {'{{ exam_date }}'}, {'{{ exam_weekday }}'}, {'{{ reporting_time }}'}, {'{{ exam_time }}'}, {'{{ exam_duration }}'}, {'{{ centre_name }}'}, {'{{ centre_address }}'}, {'{{ student_photo_data_uri }}'}, {'{{ student_signature_data_uri }}'}.</span>{editingExam?.admit_card_template && <a href={editingExam.admit_card_template} target="_blank" rel="noreferrer" className="mt-2 block text-[10px] font-semibold text-[#07538d] underline">View current template</a>}{examForm.admit_card_template && <span className="mt-2 block truncate text-[10px] text-emerald-700">Selected: {examForm.admit_card_template.name}</span>}</label>
-                <label className={`${labelClass} rounded-xl border border-dashed border-[#d7d9d8] bg-[#fafaf7] p-4`}>Certificate template<input type="file" accept="application/pdf,.pdf,text/html,.html,.htm" onChange={(e) => setField("certificate_template", e.target.files?.[0] ?? null)} className="mt-3 block w-full text-[11px] font-normal" /><span className="mt-1 block text-[10px] font-normal text-[#778293]">PDF or HTML. HTML placeholders: {'{{ student_name }}'}, {'{{ student_class }}'}, {'{{ position_rank }}'}, {'{{ exam_name }}'}, {'{{ exam_session }}'}, {'{{ certificate_number }}'}.</span>{editingExam?.certificate_template && <a href={editingExam.certificate_template} target="_blank" rel="noreferrer" className="mt-2 block text-[10px] font-semibold text-[#07538d] underline">View current template</a>}{examForm.certificate_template && <span className="mt-2 block truncate text-[10px] text-emerald-700">Selected: {examForm.certificate_template.name}</span>}</label>
+                <div className="rounded-xl border border-dashed border-[#d7d9d8] bg-[#fafaf7] p-4">
+                  <label htmlFor="admit-card-template" className={labelClass}>Admit card template</label>
+                  <input id="admit-card-template" type="file" accept="application/pdf,.pdf,text/html,.html,.htm" onChange={(e) => setField("admit_card_template", e.target.files?.[0] ?? null)} className="mt-3 block w-full text-[11px] font-normal" />
+                  <span className="mt-1 block text-[10px] text-[#778293]">PDF or HTML. HTML placeholders: {'{{ student_name }}'}, {'{{ application_number }}'}, {'{{ student_class }}'}, {'{{ student_dob }}'}, {'{{ school_name }}'}, {'{{ exam_name }}'}, {'{{ exam_session }}'}, {'{{ exam_date }}'}, {'{{ exam_weekday }}'}, {'{{ reporting_time }}'}, {'{{ exam_time }}'}, {'{{ exam_duration }}'}, {'{{ centre_name }}'}, {'{{ centre_address }}'}, {'{{ student_photo_data_uri }}'}, {'{{ student_signature_data_uri }}'}.</span>
+                  {examForm.admit_card_template && <span className="mt-2 block truncate text-[10px] text-emerald-700">Selected: {examForm.admit_card_template.name}</span>}
+                  {(editingExam?.admit_card_template || examForm.admit_card_template) && <button type="button" disabled={!editingExam || previewLoading !== null} onClick={() => void previewTemplate("admit-card")} className="mt-3 rounded-lg border border-[#a36d17] px-3 py-2 text-[10px] font-bold text-[#8c5b10] transition hover:bg-[#fbf6eb] disabled:opacity-50">{previewLoading === "admit-card" ? "Rendering preview…" : "Preview with demo data"}</button>}
+                  {!editingExam && examForm.admit_card_template && <span className="mt-2 block text-[10px] text-[#778293]">Save the exam before previewing this template.</span>}
+                </div>
+                <div className="rounded-xl border border-dashed border-[#d7d9d8] bg-[#fafaf7] p-4">
+                  <label htmlFor="certificate-template" className={labelClass}>Certificate template</label>
+                  <input id="certificate-template" type="file" accept="application/pdf,.pdf,text/html,.html,.htm" onChange={(e) => setField("certificate_template", e.target.files?.[0] ?? null)} className="mt-3 block w-full text-[11px] font-normal" />
+                  <span className="mt-1 block text-[10px] text-[#778293]">PDF or HTML. HTML placeholders: {'{{ student_name }}'}, {'{{ student_class }}'}, {'{{ position_rank }}'}, {'{{ exam_name }}'}, {'{{ exam_session }}'}, {'{{ certificate_number }}'}.</span>
+                  {examForm.certificate_template && <span className="mt-2 block truncate text-[10px] text-emerald-700">Selected: {examForm.certificate_template.name}</span>}
+                  {(editingExam?.certificate_template || examForm.certificate_template) && <button type="button" disabled={!editingExam || previewLoading !== null} onClick={() => void previewTemplate("certificate")} className="mt-3 rounded-lg border border-[#a36d17] px-3 py-2 text-[10px] font-bold text-[#8c5b10] transition hover:bg-[#fbf6eb] disabled:opacity-50">{previewLoading === "certificate" ? "Rendering preview…" : "Preview with demo data"}</button>}
+                  {!editingExam && examForm.certificate_template && <span className="mt-2 block text-[10px] text-[#778293]">Save the exam before previewing this template.</span>}
+                </div>
                 <label className="flex items-center gap-3 rounded-xl bg-[#f5f4ef] p-4 text-[11px] font-semibold text-[#344258] sm:col-span-2"><input type="checkbox" checked={examForm.is_published} onChange={(e) => setField("is_published", e.target.checked)} className="h-4 w-4 accent-[#a36d17]"/><span><span className="block">Publish this exam</span><span className="mt-0.5 block font-normal text-[#778293]">When published, it becomes visible to eligible students in the selected session.</span></span></label>
               </section>
               <div className="sticky bottom-0 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#ecece7] bg-white/95 px-5 py-4 backdrop-blur sm:-mx-6 sm:px-6"><p className="text-[10px] text-[#778293]">Exam codes and slugs are generated from the name.</p><button disabled={saving || loading || !sessions.length} className="rounded-xl bg-[#172438] px-5 py-3 text-[11px] font-bold text-white transition hover:bg-[#253954] disabled:opacity-50">{saving ? "Saving…" : editingExam ? "Save examination" : "Create examination"}</button></div>
@@ -266,6 +311,12 @@ export default function StaffExamsPage() {
           </section>
         </div>
       </div>
+      {templatePreview && <div className="fixed inset-0 z-50 grid place-items-center bg-[#101a29]/75 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeTemplatePreview(); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="template-preview-title" className="flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <header className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 sm:px-6"><div><h2 id="template-preview-title" className="text-sm font-bold text-[#172438]">{templatePreview.title}</h2><p className="mt-0.5 text-[10px] text-slate-500">Sample student: Aarav Sharma · Class 8 · HBPL27DEMO01</p></div><button type="button" onClick={closeTemplatePreview} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Close preview</button></header>
+          <iframe title={templatePreview.title} src={templatePreview.url} className="min-h-0 flex-1 bg-slate-100" />
+        </section>
+      </div>}
     </div>
   );
 }

@@ -16,8 +16,10 @@ import base64
 import hashlib
 import hmac
 import re
+import shutil
+import tempfile
 from urllib import error as urllib_error, request as urllib_request
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth.hashers import check_password, make_password
@@ -2186,6 +2188,77 @@ class StaffExamDetailView(generics.RetrieveUpdateDestroyAPIView):
         if instance.applications.exists():
             raise serializers.ValidationError("An examination with applications cannot be deleted.")
         instance.delete()
+
+
+class StaffExamTemplatePreviewView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsStaffUser]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, exam_id, kind):
+        if kind not in {"admit-card", "certificate"}:
+            return Response({"detail": "Choose an admit-card or certificate template."}, status=status.HTTP_400_BAD_REQUEST)
+        exam = get_object_or_404(Exam.objects.select_related("session"), pk=exam_id)
+        field_name = "admit_card_template" if kind == "admit-card" else "certificate_template"
+        upload = request.FILES.get("template")
+        saved_template = getattr(exam, field_name)
+        if not upload and not saved_template:
+            return Response({"detail": "Choose or save a template before previewing it."}, status=status.HTTP_400_BAD_REQUEST)
+
+        template_name = upload.name if upload else saved_template.name
+        suffix = Path(template_name).suffix.lower()
+        if suffix not in {".pdf", ".html", ".htm"}:
+            return Response({"detail": "Upload a PDF, HTML, or HTM template."}, status=status.HTTP_400_BAD_REQUEST)
+        if (upload and upload.size > 10 * 1024 * 1024) or (not upload and saved_template.size > 10 * 1024 * 1024):
+            return Response({"detail": "Template must be 10 MB or smaller to preview."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            with tempfile.TemporaryDirectory() as template_directory:
+                template_path = Path(template_directory) / f"template{suffix}"
+                with template_path.open("wb") as template_file:
+                    if upload:
+                        first_bytes = upload.read(5)
+                        upload.seek(0)
+                        if suffix == ".pdf" and first_bytes != b"%PDF-":
+                            return Response({"detail": "The uploaded file is not a valid PDF."}, status=status.HTTP_400_BAD_REQUEST)
+                        for chunk in upload.chunks():
+                            template_file.write(chunk)
+                    else:
+                        with saved_template.open("rb") as source:
+                            first_bytes = source.read(5)
+                            source.seek(0)
+                            if suffix == ".pdf" and first_bytes != b"%PDF-":
+                                return Response({"detail": "The saved file is not a valid PDF."}, status=status.HTTP_400_BAD_REQUEST)
+                            shutil.copyfileobj(source, template_file)
+
+                if kind == "admit-card":
+                    demo_student = SimpleNamespace(
+                        full_name="Aarav Sharma", date_of_birth=date(2012, 6, 15),
+                        roll_number="HBPL27DEMO01", class_name="8", school_name="Demo Public School",
+                        examination_center="HBPL Demo Centre", center_address="12 Sample Road, New Delhi",
+                        student_image=None, signature_image=None,
+                    )
+                    pdf = generate_admit_card(demo_student, template_path=str(template_path), exam=exam)
+                    download_name = "demo-admit-card.pdf"
+                else:
+                    demo_student = SimpleNamespace(
+                        full_name="Aarav Sharma", class_name="8", school_name="Demo Public School",
+                        certificate_issued_at=timezone.now(), certificate_number="HBPL-DEMO-CERT-001",
+                        student_photo=None,
+                    )
+                    pdf = generate_participation_certificate(
+                        demo_student, template_path=str(template_path), exam=exam,
+                        result=SimpleNamespace(rank=1), certificate_number="HBPL-DEMO-CERT-001",
+                    )
+                    download_name = "demo-certificate.pdf"
+        except Exception:
+            logger.exception("Staff template preview failed: exam_id=%s kind=%s", exam_id, kind)
+            return Response({"detail": "Could not render this template. Check the HTML markup or PDF file and try again."}, status=status.HTTP_400_BAD_REQUEST)
+
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="{download_name}"'
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 class StaffExamPrizeListCreateView(generics.ListCreateAPIView):

@@ -49,6 +49,7 @@ urlpatterns = [
     path("staff/exam-sessions/<int:pk>/", api.StaffSessionDetailView.as_view(), name="staff-exam-session-detail"),
     path("staff/exams/", api.StaffExamListCreateView.as_view(), name="staff-exams"),
     path("staff/exams/<int:pk>/", api.StaffExamDetailView.as_view(), name="staff-exam-detail"),
+    path("staff/exams/<int:exam_id>/template-preview/<str:kind>/", api.StaffExamTemplatePreviewView.as_view(), name="staff-exam-template-preview"),
     path("staff/exams/<int:exam_id>/prizes/", api.StaffExamPrizeListCreateView.as_view(), name="staff-exam-prizes"),
     path("staff/exams/<int:exam_id>/prizes/<int:pk>/", api.StaffExamPrizeDetailView.as_view(), name="staff-exam-prize-detail"),
     path("staff/exam-centres/", api.StaffExamCentreListCreateView.as_view(), name="staff-exam-centres"),
