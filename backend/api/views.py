@@ -539,9 +539,13 @@ class ExamResultLookupView(APIView):
 
         identifier = lookup_serializer.validated_data["roll_number"]
         dob = lookup_serializer.validated_data["date_of_birth"]
+        session_id = lookup_serializer.validated_data.get("session_id")
         no_match = {"detail": "No student record found for the provided roll number and date of birth."}
-        legacy = list(ExamRegistration.objects.filter(roll_number__iexact=identifier)[:2])
-        applications = list(ExamApplication.objects.filter(application_number__iexact=identifier)[:2])
+        legacy = [] if session_id else list(ExamRegistration.objects.filter(roll_number__iexact=identifier)[:2])
+        application_query = ExamApplication.objects.filter(application_number__iexact=identifier)
+        if session_id:
+            application_query = application_query.filter(exam__session_id=session_id)
+        applications = list(application_query[:2])
         # A printed enrollment number is a lookup key only when it identifies one record.
         if len(legacy) + len(applications) != 1:
             return Response(no_match, status=status.HTTP_404_NOT_FOUND)

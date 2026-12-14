@@ -28,7 +28,7 @@ const labelClass = "block text-[11px] font-semibold text-[#586679]";
 const emptyExam: ExamFormData = {
   session_id: 0, code: "", name: "", short_name: "", slug: "", status: "upcoming", centre_ids: [],
   description: "", subtitle: "",
-  application_prefix: "", allowed_classes: [], is_published: false, fee: "0", max_registrations: "", exam_date: "", result_date: "",
+  application_prefix: "", allowed_classes: [], is_published: false, ranking_scope: "", fee: "0", max_registrations: "", exam_date: "", result_date: "",
   registration_start: "", registration_end: "", admit_card_template: null, certificate_template: null,
 };
 
@@ -125,7 +125,7 @@ export default function StaffExamsPage() {
       session_id: exam.session?.id ?? 0, code: exam.code ?? "", name: exam.name, short_name: exam.short_name,
       slug: exam.slug, status: exam.status,
       subtitle: exam.subtitle, application_prefix: exam.application_prefix, allowed_classes: exam.allowed_classes,
-      is_published: exam.is_published, fee: exam.fee, max_registrations: exam.max_registrations?.toString() ?? "",
+      is_published: exam.is_published, ranking_scope: exam.ranking_scope ?? "", fee: exam.fee, max_registrations: exam.max_registrations?.toString() ?? "",
       exam_date: exam.exam_date ?? "", result_date: exam.result_date ?? "",
       description: exam.description,
       centre_ids: exam.centre_ids ?? [],
@@ -218,6 +218,7 @@ export default function StaffExamsPage() {
             <form onSubmit={saveExam} className="space-y-6">
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2 flex items-baseline gap-2 border-b border-[#f0f0ec] pb-2"><span className="text-[10px] font-bold text-[#b28a43]">01</span><h3 className="text-[12px] font-bold text-[#344258]">Identity & session</h3><span className="text-[10px] text-[#8a94a1]">The session is the academic year.</span></div>
+                <label className={labelClass}>Ranking scope<select value={examForm.ranking_scope} onChange={(e) => setField("ranking_scope", e.target.value as ExamFormData["ranking_scope"])} className={fieldClass}><option value="">Not confirmed</option><option value="overall">Overall</option><option value="class_wise">Class-wise</option></select><span className="mt-1 block font-normal text-[10px] text-slate-400">Choose only after confirming which ranking determines prize eligibility.</span></label>
                 <label className={labelClass}>Session<select required value={examForm.session_id} onChange={(e) => setField("session_id", Number(e.target.value))} className={fieldClass}><option value={0}>Choose a session</option>{sessions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
                 <label className={labelClass}>Exam name<input required value={examForm.name} onChange={(e) => setField("name", e.target.value)} className={fieldClass} placeholder="e.g. HBPL Scholars Examination" /></label>
                 <label className={labelClass}>Short description<input value={examForm.subtitle} onChange={(e) => setField("subtitle", e.target.value)} className={fieldClass} placeholder="A short line shown with the exam title" /></label>
@@ -261,7 +262,7 @@ export default function StaffExamsPage() {
 
           <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between"><h2 className="font-heading font-bold text-[16px] text-slate-900">Examination list</h2><span className="text-[12px] text-slate-400">{visibleExams.length} exams</span></div>
-            {loading ? <div className="p-8 text-center text-[13px] text-slate-400">Loading…</div> : visibleExams.length === 0 ? <div className="p-8 text-center text-[13px] text-slate-400">No exams yet. Create the first one above.</div> : <div className="divide-y divide-slate-100">{visibleExams.map((exam) => <div key={exam.id} className="px-5 py-4 flex items-center justify-between gap-4"><div className="min-w-0"><div className="flex items-center gap-2"><p className="font-semibold text-[13px] text-slate-900 truncate">{exam.name}</p><span className={`text-[10px] rounded-full px-2 py-0.5 ${exam.is_published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{exam.is_published ? "Published" : "Draft"}</span></div><p className="text-[11px] text-slate-400 mt-1">{exam.session?.name ?? "No session"} · {exam.status} · {exam.application_count} applications</p></div><div className="flex items-center gap-2 shrink-0"><button onClick={() => beginEdit(exam)} className="text-[12px] text-blue-600 px-2 py-1">Edit</button><button onClick={() => void removeExam(exam)} className="text-[12px] text-red-500 px-2 py-1">Delete</button></div></div>)}</div>}
+            {loading ? <div className="p-8 text-center text-[13px] text-slate-400">Loading…</div> : visibleExams.length === 0 ? <div className="p-8 text-center text-[13px] text-slate-400">No exams yet. Create the first one above.</div> : <div className="divide-y divide-slate-100">{visibleExams.map((exam) => <div key={exam.id} className="px-5 py-4 flex items-center justify-between gap-4"><div className="min-w-0"><div className="flex items-center gap-2"><p className="font-semibold text-[13px] text-slate-900 truncate">{exam.name}</p><span className={`text-[10px] rounded-full px-2 py-0.5 ${exam.is_published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{exam.is_published ? "Published" : "Draft"}</span></div><p className="text-[11px] text-slate-400 mt-1">{exam.session?.name ?? "No session"} · {exam.status} · {exam.application_count} applications</p></div><div className="flex items-center gap-2 shrink-0"><Link href={`/staff/exams/prizes?exam=${exam.id}`} className="text-[12px] font-semibold text-[#8c5b10] px-2 py-1">Prizes &amp; Recognition</Link><button onClick={() => beginEdit(exam)} className="text-[12px] text-blue-600 px-2 py-1">Edit</button><button onClick={() => void removeExam(exam)} className="text-[12px] text-red-500 px-2 py-1">Delete</button></div></div>)}</div>}
           </section>
         </div>
       </div>

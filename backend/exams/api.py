@@ -56,6 +56,7 @@ from .models import (
     ExamCentre,
     ExamGrievance,
     ExamResult,
+    ExamPrize,
     ExamSamplePaper,
     ExaminationSession,
     School,
@@ -107,6 +108,7 @@ class ExamSerializer(serializers.ModelSerializer):
         fields = [
             "id", "session", "session_id", "category", "code", "name", "short_name", "slug",
             "status", "description", "subtitle", "application_prefix", "is_published", "fee",
+            "ranking_scope",
             "allowed_classes",
             "max_registrations", "exam_date", "result_date", "certificate_completion_date", "registration_start", "registration_end",
             "reporting_time", "exam_start_time", "exam_end_time", "admit_card_template", "certificate_template",
@@ -188,9 +190,74 @@ class ExamSamplePaperDetailSerializer(serializers.ModelSerializer):
 
 class PublicExamDetailSerializer(ExamSerializer):
     sample_papers = ExamSamplePaperDetailSerializer(many=True, read_only=True)
+    prizes = serializers.SerializerMethodField()
 
     class Meta(ExamSerializer.Meta):
-        fields = ExamSerializer.Meta.fields + ["sample_papers"]
+        fields = ExamSerializer.Meta.fields + ["sample_papers", "prizes"]
+
+    def get_prizes(self, obj):
+        entries = obj.prizes.filter(is_published=True)
+        return PublicExamPrizeSerializer(entries, many=True, context=self.context).data
+
+
+class PublicExamPrizeSerializer(serializers.ModelSerializer):
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ExamPrize
+        fields = ["id", "eligibility_type", "rank_start", "rank_end", "title", "description", "image_url", "image_alt_text", "sort_order"]
+
+    def get_image_url(self, obj):
+        if not obj.image:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.image.url) if request else obj.image.url
+
+
+class StaffExamPrizeSerializer(serializers.ModelSerializer):
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ExamPrize
+        fields = ["id", "exam", "eligibility_type", "rank_start", "rank_end", "title", "description", "image", "image_url", "image_alt_text", "sort_order", "is_published", "created_at", "updated_at"]
+        read_only_fields = ["id", "exam", "image_url", "created_at", "updated_at"]
+
+    def get_image_url(self, obj):
+        if not obj.image:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.image.url) if request else obj.image.url
+
+    def validate_image(self, value):
+        if not value:
+            return value
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("Image must be 5 MB or smaller.")
+        from PIL import Image, UnidentifiedImageError
+        try:
+            image = Image.open(value)
+            if image.format not in {"JPEG", "PNG", "WEBP"}:
+                raise serializers.ValidationError("Upload a JPEG, PNG, or WebP image.")
+            if image.width * image.height > 25_000_000:
+                raise serializers.ValidationError("Image dimensions are too large.")
+            image.verify()
+            value.seek(0)
+        except (UnidentifiedImageError, OSError, ValueError):
+            raise serializers.ValidationError("The uploaded file is not a valid image.")
+        return value
+
+    def validate(self, attrs):
+        obj = self.instance or ExamPrize(exam=self.context["exam"])
+        for key, value in attrs.items():
+            setattr(obj, key, value)
+        try:
+            obj.clean()
+        except Exception as exc:
+            from django.core.exceptions import ValidationError
+            if isinstance(exc, ValidationError):
+                raise serializers.ValidationError(exc.message_dict if hasattr(exc, "message_dict") else exc.messages)
+            raise
+        return attrs
 
 
 class ExamCentreSerializer(serializers.ModelSerializer):
@@ -843,14 +910,14 @@ class PublicSchoolListView(generics.ListAPIView):
 
 class PublicExamListView(generics.ListAPIView):
     permission_classes = [AllowAny]
-    serializer_class = ExamSerializer
+    serializer_class = PublicExamDetailSerializer
 
     def get_queryset(self):
         return Exam.objects.filter(
             is_published=True,
             session__is_active=True,
             session__is_published=True,
-        ).select_related("session", "category")
+        ).select_related("session", "category").prefetch_related("sample_papers", "prizes")
 
 
 class PublicExamDetailView(generics.RetrieveAPIView):
@@ -2107,6 +2174,39 @@ class StaffExamDetailView(generics.RetrieveUpdateDestroyAPIView):
         if instance.applications.exists():
             raise serializers.ValidationError("An examination with applications cannot be deleted.")
         instance.delete()
+
+
+class StaffExamPrizeListCreateView(generics.ListCreateAPIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsStaffUser]
+    serializer_class = StaffExamPrizeSerializer
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        return ExamPrize.objects.filter(exam_id=self.kwargs["exam_id"])
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["exam"] = get_object_or_404(Exam, pk=self.kwargs["exam_id"])
+        return context
+
+    def perform_create(self, serializer):
+        serializer.save(exam=get_object_or_404(Exam, pk=self.kwargs["exam_id"]))
+
+
+class StaffExamPrizeDetailView(generics.RetrieveUpdateDestroyAPIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsStaffUser]
+    serializer_class = StaffExamPrizeSerializer
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        return ExamPrize.objects.filter(exam_id=self.kwargs["exam_id"])
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["exam"] = get_object_or_404(Exam, pk=self.kwargs["exam_id"])
+        return context
 
 
 class StaffExamCentreListCreateView(generics.ListCreateAPIView):

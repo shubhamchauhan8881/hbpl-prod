@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchPublicExams, ManagedExam } from "@/src/lib/exams-api";
+import PrizeShowcase from "@/src/components/PrizeShowcase";
 
 export default function ExamPortal() {
   const [exams, setExams] = useState<ManagedExam[]>([]);
@@ -42,6 +43,7 @@ export default function ExamPortal() {
           <div className="mt-4 flex items-center justify-between border-t border-[#efeee9] pt-4"><span className="text-[10px] font-semibold text-[#8c5b10]">View dates & exam details</span><span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-[#f4f1e9] text-[13px] text-[#8c5b10] transition group-hover:translate-x-1">→</span></div>
         </Link>
       </article>)}</div>}
+      {!loading && !error && exams.filter((exam) => exam.prizes?.length).map((exam) => <PrizeShowcase key={`prizes-${exam.id}`} examName={exam.name} rankingScope={exam.ranking_scope} prizes={exam.prizes} />)}
     </main>
   </div>;
 }

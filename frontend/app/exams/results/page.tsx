@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   lookupExamResult,
@@ -10,6 +10,7 @@ import {
   type ExamResult,
 } from "@/src/lib/api";
 import { downloadPublicExamDocument } from "@/src/lib/exams-api";
+import { fetchPublicSessions, type ExaminationSession } from "@/src/lib/exams-api";
 
 export default function ExamResultsPage() {
   const [rollNumber, setRollNumber] = useState("");
@@ -19,6 +20,10 @@ export default function ExamResultsPage() {
   const [result, setResult] = useState<ExamResult | null>(null);
   const [dlLoading, setDlLoading] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<ExaminationSession[]>([]);
+  const [sessionId, setSessionId] = useState("");
+
+  useEffect(() => { fetchPublicSessions().then(setSessions).catch(() => setSessions([])); }, []);
 
   async function handleLookup(e: React.FormEvent) {
     e.preventDefault();
@@ -27,7 +32,7 @@ export default function ExamResultsPage() {
     setResult(null);
     setLoading(true);
     try {
-      const data = await lookupExamResult({ roll_number: rollNumber.trim().toUpperCase(), date_of_birth: dob });
+      const data = await lookupExamResult({ roll_number: rollNumber.trim().toUpperCase(), date_of_birth: dob, ...(sessionId ? { session_id: Number(sessionId) } : {}) });
       setResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No record found. Check your roll number and date of birth.");
@@ -80,7 +85,14 @@ export default function ExamResultsPage() {
         {/* Lookup form */}
         <form onSubmit={handleLookup} className="bg-white rounded-4xl shadow-[0px_4px_24px_rgba(0,0,0,0.07)] p-8 flex flex-col gap-5">
           <h2 className="font-heading font-extrabold text-[20px] text-primary">Find Your Result</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-[13px] font-semibold text-text-primary" htmlFor="result-session">Examination Session</label>
+              <select id="result-session" value={sessionId} onChange={(e) => setSessionId(e.target.value)} className="w-full bg-page border border-border rounded-xl px-4 py-3 text-text-primary text-[14px] focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors">
+                <option value="">All sessions / legacy roll numbers</option>
+                {sessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
+              </select>
+            </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-[13px] font-semibold text-text-primary">
                 Roll Number <span className="text-accent">*</span>

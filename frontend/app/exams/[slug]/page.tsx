@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import ExamDescriptionRenderer, { parseExamDescription } from "@/src/components/ExamDescriptionRenderer";
 import { fetchPublicExam, ManagedExam, normalizeAllowedClasses } from "@/src/lib/exams-api";
+import PrizeShowcase from "@/src/components/PrizeShowcase";
 
 export default function PublicExamDetailPage() {
   return <Suspense fallback={<div className="min-h-screen bg-[#f4f3ee]" />}><PublicExamDetailContent /></Suspense>;
@@ -80,6 +81,7 @@ function PublicExamDetailContent() {
         <section className="rounded-2xl bg-[#1b2b43] p-5 text-white"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#dfb75f]">Your student account</p><h2 className="mt-2 font-heading text-[14px] font-bold">One account for every session</h2><p className="mt-2 text-[10px] leading-5 text-white/60">Track this application, your exam centre, admit card, and result from your dashboard.</p><Link href="/exams/dashboard" className="mt-4 inline-flex text-[10px] font-bold text-[#dfb75f] hover:underline">Go to student dashboard →</Link></section>
       </aside>
     </main>
+    <PrizeShowcase examName={exam.name} rankingScope={exam.ranking_scope} prizes={exam.prizes} />
     {exam.sample_papers && exam.sample_papers.length > 0 && <section className="mx-auto max-w-7xl px-5 pb-10 sm:px-8 sm:pb-12"><div className="rounded-2xl border border-[#e2e1da] bg-white p-5 sm:p-7"><div className="mb-4 border-b border-[#efeee9] pb-4"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#9b6d20]">Preparation material</p><h2 className="mt-1 font-heading text-[19px] font-extrabold">Sample papers</h2><p className="mt-1 text-[11px] text-[#778293]">Practice with papers shared for this examination.</p></div><ul className="divide-y divide-[#efeee9]">{exam.sample_papers.map((paper) => <li key={paper.id} className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-1 last:pb-1"><div className="flex min-w-0 items-start gap-3"><span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#f7f1e5] text-[10px] font-extrabold tracking-wide text-[#8c5b10]">PDF</span><div className="min-w-0"><h3 className="text-[12px] font-bold text-[#344258]">{paper.title}</h3>{paper.caption && <p className="mt-1 whitespace-pre-wrap text-[10px] leading-5 text-[#778293]">{paper.caption}</p>}</div></div>{paper.file_url && <a href={paper.file_url} target="_blank" rel="noreferrer" className="shrink-0 rounded-lg border border-[#d8e1ec] bg-[#f7f9fb] px-3 py-2.5 text-[10px] font-bold text-[#315b82] transition hover:bg-[#edf3f8]">View paper <span aria-hidden="true">↗</span></a>}</li>)}</ul></div></section>}
   </div>;
 }

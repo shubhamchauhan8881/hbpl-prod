@@ -98,6 +98,7 @@ export interface ExamRegistrationData {
 export interface ExamResultLookupData {
   roll_number: string;
   date_of_birth: string;
+  session_id?: number;
 }
 
 export interface ExamResult {

@@ -20,7 +20,7 @@ __all__ = [
     "ExamSettings", "ExamCenterDetail", "ExamSyllabusItem", "ExamSamplePaper",
     "ExamSupportSchool", "Complaint",
     "ExaminationSession", "ExamCategory", "Exam", "ExamTimeline", "School", "StudentProfile",
-    "ExamApplication", "ApplicationDocument", "ApplicationEvent", "ApplicationNumberSequence",
+    "ExamApplication", "ExamPrize", "ApplicationDocument", "ApplicationEvent", "ApplicationNumberSequence",
     "StudentEmailVerification",
     "ExamResult", "ScoreBreakdown",
     "ResultPublication", "LegacyAdmitCard", "Certificate", "CertificateVerification",
@@ -112,6 +112,7 @@ class Exam(models.Model):
     short_name = models.CharField(max_length=50, blank=True)
     slug = models.SlugField(max_length=300, unique=True)
     status = models.CharField(max_length=30, choices=Status.choices, default=Status.UPCOMING)
+    ranking_scope = models.CharField(max_length=20, choices=[("overall", "Overall"), ("class_wise", "Class-wise")], blank=True, default="")
     description = models.TextField(blank=True)
     subtitle = models.CharField(max_length=300, blank=True)
     allowed_classes = models.JSONField(default=list, blank=True)
@@ -158,6 +159,55 @@ class Exam(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class ExamPrize(models.Model):
+    class Eligibility(models.TextChoices):
+        SINGLE_RANK = "single_rank", "Single rank"
+        RANK_RANGE = "rank_range", "Rank range"
+        PARTICIPANT = "participant", "Every participant"
+
+    exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name="prizes")
+    eligibility_type = models.CharField(max_length=20, choices=Eligibility.choices)
+    rank_start = models.PositiveIntegerField(null=True, blank=True)
+    rank_end = models.PositiveIntegerField(null=True, blank=True)
+    title = models.CharField(max_length=200)
+    description = models.CharField(max_length=500, blank=True)
+    image = models.ImageField(upload_to="exam/prizes/%Y/%m/", null=True, blank=True)
+    image_alt_text = models.CharField(max_length=250, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    is_published = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "rank_start", "id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(rank_start__isnull=True) | models.Q(rank_start__gt=0), name="exam_prize_rank_start_positive"),
+            models.CheckConstraint(condition=models.Q(rank_end__isnull=True) | models.Q(rank_end__gt=0), name="exam_prize_rank_end_positive"),
+        ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.eligibility_type == self.Eligibility.PARTICIPANT:
+            if self.rank_start is not None or self.rank_end is not None:
+                raise ValidationError("Every-participant prizes cannot have rank values.")
+            return
+        if not self.rank_start or self.rank_start < 1:
+            raise ValidationError({"rank_start": "Rank must be a positive number."})
+        end = self.rank_start if self.eligibility_type == self.Eligibility.SINGLE_RANK else self.rank_end
+        if self.eligibility_type == self.Eligibility.RANK_RANGE and (end is None or end < self.rank_start):
+            raise ValidationError({"rank_end": "Range end must be greater than or equal to its start."})
+        if self.eligibility_type == self.Eligibility.SINGLE_RANK and self.rank_end is not None:
+            raise ValidationError({"rank_end": "Single-rank prizes only use the rank start."})
+        if self.exam_id:
+            for other in ExamPrize.objects.filter(exam_id=self.exam_id).exclude(pk=self.pk).exclude(eligibility_type=self.Eligibility.PARTICIPANT):
+                other_end = other.rank_end or other.rank_start
+                if self.rank_start <= other_end and other.rank_start <= end:
+                    raise ValidationError("Ranked prize ranges cannot overlap within one exam.")
+
+    def __str__(self):
+        return f"{self.title} ({self.exam})"
 
 
 class ExamQuestionPaper(models.Model):

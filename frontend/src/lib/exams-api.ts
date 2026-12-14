@@ -46,6 +46,7 @@ export interface ManagedExam {
   allowed_classes: string[];
   application_prefix: string;
   is_published: boolean;
+  ranking_scope?: "overall" | "class_wise" | "";
   fee: string;
   max_registrations: number | null;
   exam_date: string | null;
@@ -58,10 +59,31 @@ export interface ManagedExam {
   admit_card_template: string | null;
   certificate_template: string | null;
   sample_papers?: Array<{ id: number; title: string; caption: string; file_url: string | null }>;
+  prizes?: ExamPrize[];
   centre_ids: number[];
   application_count: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface ExamPrize {
+  id: number; exam?: number; eligibility_type: "single_rank" | "rank_range" | "participant";
+  rank_start: number | null; rank_end: number | null; title: string; description: string;
+  image?: string | null; image_url: string | null; image_alt_text: string; sort_order: number; is_published?: boolean;
+}
+
+export async function fetchStaffExamPrizes(adminToken: string, examId: number): Promise<ExamPrize[]> {
+  return listPayload(await request<ExamPrize[] | { results?: ExamPrize[] }>(adminToken, `/api/v1/staff/exams/${examId}/prizes/`));
+}
+export function saveStaffExamPrize(adminToken: string, examId: number, body: FormData, prizeId?: number): Promise<ExamPrize> {
+  return request(adminToken, `/api/v1/staff/exams/${examId}/prizes/${prizeId ? `${prizeId}/` : ""}`, { method: prizeId ? "PATCH" : "POST", body });
+}
+export async function deleteStaffExamPrize(adminToken: string, examId: number, prizeId: number): Promise<void> {
+  const response = await fetch(`${API}/api/v1/staff/exams/${examId}/prizes/${prizeId}/`, { method: "DELETE", headers: authHeaders(adminToken), cache: "no-store" });
+  if (!response.ok) throw new Error("Unable to remove prize entry.");
+}
+export async function fetchPublicSessions(): Promise<ExaminationSession[]> {
+  return listPayload(await publicRequest<ExaminationSession[] | { results?: ExaminationSession[] }>("/api/v1/exam-sessions/"));
 }
 
 export interface SeatingRoom { label: string; desks: Array<{ label: string; capacity: number }> }
@@ -304,6 +326,7 @@ export interface ExamFormData {
   application_prefix: string;
   allowed_classes: string[];
   is_published: boolean;
+  ranking_scope: "overall" | "class_wise" | "";
   fee: string;
   max_registrations: string;
   exam_date: string;
@@ -487,7 +510,7 @@ function examFormData(data: ExamFormData): FormData {
   const scalarFields: Array<keyof ExamFormData> = [
   "session_id", "code", "name", "short_name", "slug", "status", "description",
     "subtitle", "application_prefix",
-    "allowed_classes", "is_published", "fee", "max_registrations", "exam_date", "result_date", "registration_start", "registration_end",
+    "allowed_classes", "is_published", "ranking_scope", "fee", "max_registrations", "exam_date", "result_date", "registration_start", "registration_end",
   ];
   for (const key of scalarFields) {
     const value = data[key];

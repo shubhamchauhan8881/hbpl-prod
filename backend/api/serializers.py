@@ -240,6 +240,7 @@ class ExamRegistrationCreateSerializer(serializers.ModelSerializer):
 class ExamResultLookupSerializer(serializers.Serializer):
     roll_number = serializers.CharField(max_length=50)
     date_of_birth = serializers.DateField()
+    session_id = serializers.IntegerField(required=False, min_value=1)
 
     def validate_roll_number(self, value):
         return value.strip().upper()
