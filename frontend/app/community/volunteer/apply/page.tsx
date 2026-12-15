@@ -14,6 +14,7 @@ export default function VolunteerApplyPage() {
   const [studentToken, setStudentToken] = useState("");
   const [loading, setLoading] = useState(true);
   const [existing, setExisting] = useState<VolunteerApplication | null>(null);
+  const [accountEmail, setAccountEmail] = useState("");
   const [form, setForm] = useState<Form>(empty);
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
   const [activities, setActivities] = useState<VolunteerActivityInput[]>([]);
@@ -32,15 +33,16 @@ export default function VolunteerApplyPage() {
     const currentToken = localStorage.getItem("student_token") ?? "";
     setStudentToken(currentToken);
     if (!currentToken) { setLoading(false); return; }
-    getMyVolunteerApplication(currentToken).then(({ application, aadhaar_enabled, signed_declaration_enabled }) => {
+    getMyVolunteerApplication(currentToken).then(({ application, account_email, aadhaar_enabled, signed_declaration_enabled }) => {
       setExisting(application); setAadhaarEnabled(aadhaar_enabled); setSignatureRequired(signed_declaration_enabled);
+      setAccountEmail(account_email);
       if (application) {
-        setForm({ full_name: application.full_name, date_of_birth: application.date_of_birth, email: application.email,
+        setForm({ full_name: application.full_name, date_of_birth: application.date_of_birth, email: account_email || application.email,
           mobile: application.mobile, locality: application.locality, district: application.district, state: application.state,
           availability: application.availability, institution: application.institution, qualification: application.qualification,
           academic_year: String(application.academic_year), aadhaar_number: "", declaration: application.declaration });
         setSelectedRoles(application.preferred_roles); setActivities(application.activities);
-      }
+      } else if (account_email) setForm((current) => ({ ...current, email: account_email }));
     }).catch((err) => setError(err instanceof Error ? err.message : "Unable to load your application."))
       .finally(() => setLoading(false));
   }, []);
@@ -59,6 +61,10 @@ export default function VolunteerApplyPage() {
     if (!form.declaration) { setError("Accept the declaration before submitting."); return; }
     if (!photo && !existing?.photo_ready) { setError("Upload a recent passport-style photo."); setStep(2); return; }
     if (signatureRequired && !signature && !existing?.signature_ready) { setError("Upload your declaration signature."); setStep(2); return; }
+    if ([photo, signature].some((file) => file && file.size > 5 * 1024 * 1024)) { setError("Your photo or signature is over 5 MB. Choose a smaller JPG or PNG."); setStep(2); return; }
+    if (educationFiles.some((file) => file.size > 10 * 1024 * 1024) || Object.values(activityFiles).some((file) => file && file.size > 10 * 1024 * 1024)) {
+      setError("Each certificate must be 10 MB or smaller. Choose smaller files and submit again."); setStep(2); return;
+    }
     const body = new FormData();
     Object.entries(form).forEach(([key, value]) => { if (key !== "aadhaar_number") body.append(key, String(value)); });
     if (aadhaarEnabled && form.aadhaar_number) body.append("aadhaar_number", form.aadhaar_number.replace(/[ -]/g, ""));
@@ -73,7 +79,12 @@ export default function VolunteerApplyPage() {
       const result = await submitVolunteerApplication(studentToken, body);
       setExisting(result.application);
       window.location.href = "/community/volunteer/dashboard";
-    } catch (err) { setError(err instanceof Error ? err.message : "Unable to submit. Your entered values are still here."); }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unable to submit.";
+      setError(message === "Failed to fetch"
+        ? "Could not reach HBPL. Check your connection and tap Submit again; your form and selected files are still here."
+        : message);
+    }
     finally { setBusy(false); }
   }
 
@@ -90,7 +101,7 @@ export default function VolunteerApplyPage() {
     {error && <p role="alert" className="mt-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <div className="mt-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-7">
       {step === 0 && <div className="grid gap-4 sm:grid-cols-2">
-        {([["full_name", "Full name"], ["date_of_birth", "Date of birth"], ["email", "Email"], ["mobile", "Mobile number"], ["locality", "City or village"], ["district", "District"], ["state", "State"]] as const).map(([key, label]) => <label key={key} className="text-xs font-semibold">{label}<input className={input} type={key === "date_of_birth" ? "date" : key === "email" ? "email" : "text"} value={form[key]} onChange={(e) => field(key, e.target.value)}/></label>)}
+        {([["full_name", "Full name"], ["date_of_birth", "Date of birth"], ["email", "Email"], ["mobile", "Mobile number"], ["locality", "City or village"], ["district", "District"], ["state", "State"]] as const).map(([key, label]) => <label key={key} className="text-xs font-semibold">{label}<input className={input} type={key === "date_of_birth" ? "date" : key === "email" ? "email" : "text"} value={form[key]} readOnly={key === "email" && Boolean(accountEmail)} onChange={(e) => field(key, e.target.value)}/>{key === "email" && accountEmail && <span className="mt-1 block font-normal text-slate-500">Using your signed-in account email</span>}</label>)}
         <label className="text-xs font-semibold sm:col-span-2">Availability<textarea className={input} rows={3} value={form.availability} onChange={(e) => field("availability", e.target.value)}/></label>
         <fieldset className="sm:col-span-2"><legend className="text-xs font-semibold">Preferred volunteer roles</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{roles.map((role) => <label key={role} className="text-sm"><input type="checkbox" checked={selectedRoles.includes(role)} onChange={(e) => setSelectedRoles(e.target.checked ? [...selectedRoles, role] : selectedRoles.filter((item) => item !== role))}/> {role}</label>)}</div></fieldset>
       </div>}

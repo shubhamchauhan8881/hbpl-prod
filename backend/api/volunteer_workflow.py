@@ -118,6 +118,7 @@ class MyVolunteerApplicationView(APIView):
     def get(self, request):
         application = VolunteerApplication.objects.filter(applicant=request.user).prefetch_related("activities", "education_certificates").first()
         return Response({"application": application_data(application) if application else None,
+                         "account_email": request.user.email or "",
                          "aadhaar_enabled": settings.VOLUNTEER_AADHAAR_COLLECTION_ENABLED,
                          "signed_declaration_enabled": settings.VOLUNTEER_SIGNED_DECLARATION_ENABLED})
 
@@ -129,7 +130,7 @@ class MyVolunteerApplicationView(APIView):
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
         if values["email"].casefold() != (request.user.email or "").casefold():
-            return Response({"email": "Use the email address on your signed-in account."}, status=400)
+            return Response({"email": "Use the email address on your signed-in account. If it has changed, update it in your account profile first."}, status=400)
         try:
             roles = parse_list(request.data.get("preferred_roles", "[]"), "Preferred roles")
             if not 1 <= len(roles) <= 6 or any(not isinstance(role, str) or not role.strip() or len(role) > 100 for role in roles):

@@ -24,7 +24,7 @@ async function request<T>(token: string, path: string, init?: RequestInit): Prom
   return response.json() as Promise<T>;
 }
 
-export const getMyVolunteerApplication = (studentToken: string) => request<{ application: VolunteerApplication | null; aadhaar_enabled: boolean; signed_declaration_enabled: boolean }>(studentToken, "/api/volunteer-application/");
+export const getMyVolunteerApplication = (studentToken: string) => request<{ application: VolunteerApplication | null; account_email: string; aadhaar_enabled: boolean; signed_declaration_enabled: boolean }>(studentToken, "/api/volunteer-application/");
 export const submitVolunteerApplication = (studentToken: string, body: FormData) => request<{ application: VolunteerApplication; reference: string }>(studentToken, "/api/volunteer-application/", { method: "POST", body });
 export const getStaffVolunteerApplications = (staffToken: string) => request<VolunteerApplication[]>(staffToken, "/api/admin/volunteer-applications/");
 export const reviewVolunteerApplication = (staffToken: string, id: number, action: string, data: Record<string, string> = {}) => request<VolunteerApplication>(staffToken, `/api/admin/volunteer-applications/${id}/`, { method: "POST", body: JSON.stringify({ action, ...data }) });
