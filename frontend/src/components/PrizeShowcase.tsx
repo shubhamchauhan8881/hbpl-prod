@@ -13,15 +13,15 @@ export default function PrizeShowcase({ examName, rankingScope, prizes }: { exam
     {ranges.length > 0 && <div className="mt-4 grid gap-4 md:grid-cols-2">{ranges.map((item) => <PrizeCard key={item.id} item={item} label={label(item)} />)}</div>}
     {participation.map((item) => <article key={item.id} className="mt-4 grid overflow-hidden rounded-2xl border border-[#dfb75f]/45 bg-[#172438] text-white sm:grid-cols-[1fr_240px]">
       <div className="p-6 sm:p-8"><p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#dfb75f]">{label(item)}</p><h3 className="mt-2 font-heading text-[21px] font-extrabold">{item.title}</h3>{item.description && <p className="mt-2 max-w-2xl text-[12px] leading-5 text-white/65">{item.description}</p>}</div>
-      {item.image_url ? <div className="grid min-h-36 place-items-center bg-white/5 p-4"><img src={item.image_url} alt={item.image_alt_text || item.title} className="max-h-44 w-full object-contain" /></div> : <div aria-hidden="true" className="hidden items-center justify-center text-5xl text-[#dfb75f]/70 sm:flex">✦</div>}
+      {item.image_url ? <div className="relative h-40 overflow-hidden bg-white/5 sm:h-44"><img src={item.image_url} alt={item.image_alt_text || item.title} className="absolute inset-0 h-full w-full object-contain p-4" /></div> : <div aria-hidden="true" className="hidden items-center justify-center text-5xl text-[#dfb75f]/70 sm:flex">✦</div>}
     </article>)}
   </section>;
 }
 
 function PrizeCard({ item, label, emphasis = false }: { item: ExamPrize; label: string; emphasis?: boolean }) {
   return <article className={`overflow-hidden rounded-2xl border bg-white ${emphasis ? "border-[#c99b42] shadow-[0_14px_34px_rgba(23,36,56,.12)] md:-translate-y-1" : "border-[#e2e1da]"}`}>
-    <div className={`grid h-48 place-items-center p-5 sm:h-56 ${emphasis ? "bg-[#f8f2e4]" : "bg-[#f7f6f1]"}`}>
-      {item.image_url ? <img src={item.image_url} alt={item.image_alt_text || item.title} className="h-full w-full object-contain" /> : <div className="px-5 text-center"><span className="text-3xl text-[#b18a43]">✦</span><p className="mt-2 text-[11px] text-[#7c8793]">Prize image coming soon</p></div>}
+    <div className={`relative h-48 overflow-hidden sm:h-56 ${emphasis ? "bg-[#f8f2e4]" : "bg-[#f7f6f1]"}`}>
+      {item.image_url ? <img src={item.image_url} alt={item.image_alt_text || item.title} className="absolute inset-0 h-full w-full object-contain p-5" /> : <div className="absolute inset-0 grid place-content-center px-5 text-center"><span className="text-3xl text-[#b18a43]">✦</span><p className="mt-2 text-[11px] text-[#7c8793]">Prize image coming soon</p></div>}
     </div>
     <div className="p-5"><p className="text-[9px] font-extrabold uppercase tracking-[.16em] text-[#9b6d20]">{label}</p><h3 className="mt-1 font-heading text-[18px] font-extrabold">{item.title}</h3>{item.description && <p className="mt-2 text-[11px] leading-5 text-[#687486]">{item.description}</p>}</div>
   </article>;
