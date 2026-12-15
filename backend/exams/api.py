@@ -816,6 +816,7 @@ class RegisterSerializer(serializers.Serializer):
     school_name = serializers.CharField(max_length=300)
     class_name = serializers.CharField(max_length=100)
     address = serializers.CharField()
+    aadhaar_number = serializers.CharField(write_only=True, trim_whitespace=False)
     photo = serializers.ImageField()
     signature = serializers.ImageField()
 
@@ -837,7 +838,11 @@ class RegisterSerializer(serializers.Serializer):
     def validate_signature(self, value):
         return StudentProfileSerializer().validate_signature(value)
 
+    def validate_aadhaar_number(self, value):
+        return StudentProfileSerializer().validate_aadhaar_number(value)
+
     def create(self, validated_data):
+        aadhaar_number = validated_data.pop("aadhaar_number")
         profile_fields = (
             "gender", "phone", "date_of_birth", "father_name", "mother_name", "school_name",
             "class_name", "address", "photo", "signature",
@@ -854,7 +859,9 @@ class RegisterSerializer(serializers.Serializer):
                 last_name=last_name,
                 password=validated_data["password"],
             )
-            StudentProfile.objects.create(user=user, email_verified=False, **profile_data)
+            profile = StudentProfile.objects.create(user=user, email_verified=False, **profile_data)
+            profile.set_aadhaar_number(aadhaar_number)
+            profile.save(update_fields=["encrypted_aadhaar_number", "updated_at"])
         return user
 
 

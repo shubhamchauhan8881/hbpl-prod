@@ -20,6 +20,7 @@ type PersonalDetails = {
   father_name: string;
   mother_name: string;
   phone: string;
+  aadhaar_number: string;
 };
 
 export default function StudentAccountRegisterPage() {
@@ -34,7 +35,7 @@ function StudentAccountRegisterContent() {
   const authQuery = next ? `?next=${encodeURIComponent(next)}` : exam ? `?exam=${encodeURIComponent(exam)}` : "";
   const [details, setDetails] = useState<PersonalDetails>({
     full_name: "", email: "", gender: "", date_of_birth: "", class_name: "", address: "", school_name: "",
-    father_name: "", mother_name: "", phone: "",
+    father_name: "", mother_name: "", phone: "", aadhaar_number: "",
   });
   const [schools, setSchools] = useState<SchoolSuggestion[]>([]);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -62,13 +63,20 @@ function StudentAccountRegisterContent() {
       setLoading(false);
       return;
     }
+    const normalizedAadhaar = details.aadhaar_number.replace(/[ -]/g, "");
+    if (!/^[0-9]{12}$/.test(normalizedAadhaar)) {
+      setError("Enter exactly 12 Aadhaar digits. Spaces and hyphens are allowed.");
+      setLoading(false);
+      return;
+    }
     if (!photo || !signature) {
       setError("Upload both your photo and signature to continue.");
       setLoading(false);
       return;
     }
     try {
-      const result = await registerStudentAccount({ ...details, password, photo, signature });
+      const result = await registerStudentAccount({ ...details, aadhaar_number: normalizedAadhaar, password, photo, signature });
+      setDetails((current) => ({ ...current, aadhaar_number: "" }));
       setNotice(result.detail);
       setStep("verify");
     } catch (err) {
@@ -130,6 +138,7 @@ function StudentAccountRegisterContent() {
               <label className={labelCls}>Class<select required value={details.class_name} onChange={(event) => setField("class_name", event.target.value)} className={`${inputCls} mt-1.5 normal-case tracking-normal`}><option value="" disabled>Select your class</option>{classOptions.map((className) => <option key={className} value={className}>Class {className}</option>)}</select></label>
               <label className={labelCls}>School name<input required list="registration-school-suggestions" autoComplete="organization" value={details.school_name} onChange={(event) => setField("school_name", event.target.value)} className={`${inputCls} mt-1.5 normal-case tracking-normal`} /><datalist id="registration-school-suggestions">{schools.map((school) => <option key={school.id} value={school.name} />)}</datalist></label>
               <label className={labelCls}>Phone number<input required type="tel" inputMode="tel" autoComplete="tel" value={details.phone} onChange={(event) => setField("phone", event.target.value)} className={`${inputCls} mt-1.5 normal-case tracking-normal`} /></label>
+              <label className={labelCls}>Aadhaar number<input required type="text" inputMode="numeric" autoComplete="off" maxLength={23} value={details.aadhaar_number} onChange={(event) => setField("aadhaar_number", event.target.value)} className={`${inputCls} mt-1.5 normal-case tracking-normal`} placeholder="12 digits" /><span className="mt-1 block text-[9px] font-normal normal-case tracking-normal text-[#7b8794]">Enter 12 digits. Spaces and hyphens are allowed. No Aadhaar card upload is required.</span></label>
               <label className={labelCls}>Father&apos;s name<input required maxLength={200} autoComplete="off" value={details.father_name} onChange={(event) => setField("father_name", event.target.value)} className={`${inputCls} mt-1.5 normal-case tracking-normal`} /></label>
               <label className={labelCls}>Mother&apos;s name<input required maxLength={200} autoComplete="off" value={details.mother_name} onChange={(event) => setField("mother_name", event.target.value)} className={`${inputCls} mt-1.5 normal-case tracking-normal`} /></label>
               <label className={`${labelCls} sm:col-span-2`}>Address<textarea required rows={3} autoComplete="street-address" value={details.address} onChange={(event) => setField("address", event.target.value)} className={`${inputCls} mt-1.5 resize-y normal-case tracking-normal`} placeholder="House, street, locality, city" /></label>

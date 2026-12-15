@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import {
   createCashfreePaymentOrder, createStudentApplication, fetchApplicationHistory, fetchEligibleExams, fetchExamById,
   fetchSchoolSuggestions, fetchStudentProfile, ManagedExam, SchoolSuggestion, StudentApplication,
-  StudentApplicationInput, submitStudentApplication, updateStudentApplication,
+  StudentApplicationInput, submitStudentApplication, updateStudentApplication, updateStudentProfile,
   validateStudentApplicationInput,
 } from "@/src/lib/exams-api";
 import { openCashfreeCheckout } from "@/src/lib/cashfree-checkout";
@@ -34,6 +34,8 @@ function ExamRegister() {
   const [examId, setExamId] = useState(requestedExam);
   const [applicationId, setApplicationId] = useState<number | null>(requestedApplication || null);
   const [candidate, setCandidate] = useState<Candidate>(emptyCandidate);
+  const [aadhaarNumber, setAadhaarNumber] = useState("");
+  const [aadhaarRequired, setAadhaarRequired] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
   const [missingProfileItems, setMissingProfileItems] = useState<string[]>([]);
   const [profileLoaded, setProfileLoaded] = useState(false);
@@ -72,9 +74,10 @@ function ExamRegister() {
         if (schoolsResult.status === "fulfilled") setSchools(schoolsResult.value);
         if (profile) {
           setProfileLoaded(true);
-          const missing = [!profile.photo_url && "student photo", !profile.signature_url && "signature", !profile.aadhaar_masked && "Aadhaar number"].filter(Boolean) as string[];
+          const missing = [!profile.photo_url && "student photo", !profile.signature_url && "signature"].filter(Boolean) as string[];
           setMissingProfileItems(missing);
           setProfileReady(missing.length === 0);
+          setAadhaarRequired(!profile.aadhaar_masked);
           setCandidate(existing ? toCandidate(existing) : {
             full_name: profile.full_name, father_name: profile.father_name, mother_name: profile.mother_name,
             date_of_birth: profile.date_of_birth ?? "", phone: profile.phone, email: profile.email,
@@ -162,6 +165,11 @@ function ExamRegister() {
       setError(`Complete your student profile before submitting. Missing: ${missingProfileItems.join(", ")}.`);
       return;
     }
+    const normalizedAadhaar = aadhaarNumber.replace(/[ -]/g, "");
+    if (aadhaarRequired && !/^[0-9]{12}$/.test(normalizedAadhaar)) {
+      setError("Enter exactly 12 Aadhaar digits. Spaces and hyphens are allowed.");
+      return;
+    }
     if (!validate()) return;
     const selectedExam = exams.find((exam) => Number(exam.id) === Number(examId));
     const allowedClasses = selectedExam?.allowed_classes.map((value) => String(value).trim().toLowerCase().replace(/^(class|grade)\s*/, "")) ?? [];
@@ -183,6 +191,11 @@ function ExamRegister() {
     }
     setSaving(true);
     try {
+      if (aadhaarRequired) {
+        await updateStudentProfile(token, {}, null, null, normalizedAadhaar);
+        setAadhaarRequired(false);
+        setAadhaarNumber("");
+      }
       const application = await saveDraft(token);
       if (application.payment_status === "paid" && application.status === "draft" && application.payment_order_id) {
         window.location.href = `/exams/payment/return?order_id=${encodeURIComponent(application.payment_order_id)}`;
@@ -209,11 +222,12 @@ function ExamRegister() {
   return <main className="min-h-screen bg-[#f4f3ee] px-4 py-8 text-[#172438] sm:px-8 sm:py-12"><div className="mx-auto max-w-3xl">
     <Link href="/exams/dashboard?section=enrollments" className="text-[11px] font-bold uppercase tracking-[.12em] text-[#687486]">â† Student dashboard</Link>
     <form noValidate onSubmit={submit} className="mt-5 overflow-hidden rounded-3xl border border-[#e3e2dc] bg-white shadow-[0_18px_55px_rgba(23,36,56,.07)]">
-      <header className="border-b border-[#efeee9] px-6 py-7 sm:px-9"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#a36d17]">HBPL examination entry</p><h1 className="mt-2 font-heading text-[29px] font-extrabold tracking-tight">Confirm your enrollment details</h1><p className="mt-2 text-[12px] leading-5 text-[#778293]">Aadhaar number is collected from your profile. No Aadhaar card upload is required.</p></header>
+      <header className="border-b border-[#efeee9] px-6 py-7 sm:px-9"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#a36d17]">HBPL examination entry</p><h1 className="mt-2 font-heading text-[29px] font-extrabold tracking-tight">Confirm your enrollment details</h1><p className="mt-2 text-[12px] leading-5 text-[#778293]">Your student details are used to prepare your examination record.</p></header>
       <section className="space-y-5 px-6 py-6 sm:px-9">
         {profileError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] leading-5 text-red-700">Student profile could not be loaded: {profileError}. Refresh the page or sign in again. The photo and signature status cannot be checked yet.</div>}
         {profileLoaded && !profileReady && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-5 text-amber-900">Your profile is missing: {missingProfileItems.join(", ")}. <Link href={profileUrl} className="font-bold underline">Complete profile</Link> then return here to continue.</div>}
         <label className={labelClass}>Examination<select required aria-invalid={Boolean(fieldErrors.exam_id)} value={examId} onChange={(event) => { setExamId(Number(event.target.value)); setExamMessage(""); setFieldErrors((current) => ({ ...current, exam_id: undefined })); }} className={`${inputClass} ${fieldErrors.exam_id ? "border-red-400" : ""}`}><option value={0}>Select an examination</option>{exams.map((exam) => <option key={exam.id} value={exam.id}>{exam.name} Â· {exam.session?.name}</option>)}</select>{fieldErrors.exam_id && <FieldError message={fieldErrors.exam_id}/>}{examMessage && <FieldError message={examMessage}/>}</label>
+        {aadhaarRequired && <label className={labelClass}>Aadhaar number<input required inputMode="numeric" autoComplete="off" maxLength={23} value={aadhaarNumber} onChange={(event) => setAadhaarNumber(event.target.value)} className={inputClass} placeholder="12 digits"/><span className="mt-1 block text-[10px] font-normal normal-case tracking-normal text-[#778293]">This is needed for existing accounts created before Aadhaar was included in OTR. No card upload is required.</span></label>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Student name" value={candidate.full_name} onChange={(value) => update("full_name", value)} error={fieldErrors.full_name} required autoComplete="name"/>
           <Field label="Date of birth" type="date" value={candidate.date_of_birth} onChange={(value) => update("date_of_birth", value)} error={fieldErrors.date_of_birth} required/>

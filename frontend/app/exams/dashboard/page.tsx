@@ -31,7 +31,6 @@ export default function StudentDashboardPage() {
   const [profileForm, setProfileForm] = useState<ProfileForm>({ full_name: "", gender: "", class_name: "", phone: "", father_name: "", mother_name: "", date_of_birth: "", school_name: "", address: "" });
   const [photo, setPhoto] = useState<File | null>(null);
   const [signature, setSignature] = useState<File | null>(null);
-  const [aadhaarNumber, setAadhaarNumber] = useState("");
   const [photoPreview, setPhotoPreview] = useState("");
   const [signaturePreview, setSignaturePreview] = useState("");
   const [imageError, setImageError] = useState("");
@@ -99,21 +98,18 @@ export default function StudentDashboardPage() {
     setSaving(true); setNotice(""); setError("");
     try {
       const returnTo = new URLSearchParams(window.location.search).get("return_to") ?? "";
-      const normalizedAadhaar = aadhaarNumber.replace(/[ -]/g, "");
-      if (aadhaarNumber && !/^[0-9]{12}$/.test(normalizedAadhaar)) throw new Error("Enter exactly 12 Aadhaar digits. Spaces and hyphens are allowed.");
       if (returnTo.startsWith("/exams/")) {
         const missing = [
           !profileForm.full_name.trim() && "student name", !profileForm.gender && "gender", !profileForm.phone && "phone number",
           !profileForm.date_of_birth && "date of birth", !profileForm.father_name && "father's name", !profileForm.school_name && "school name",
           !profileForm.class_name && "class", !profileForm.address && "address", !photo && !profile?.photo_url && "student photo",
-          !signature && !profile?.signature_url && "signature", !normalizedAadhaar && !profile?.aadhaar_masked && "Aadhaar number",
+          !signature && !profile?.signature_url && "signature",
         ].filter(Boolean);
         if (missing.length) throw new Error(`Complete your profile before continuing. Missing: ${missing.join(", ")}.`);
       }
-      const updated = await updateStudentProfile(studentToken, profileForm, photo, signature, normalizedAadhaar || undefined);
+      const updated = await updateStudentProfile(studentToken, profileForm, photo, signature);
       setProfile(updated);
       setPhoto(null); setSignature(null);
-      setAadhaarNumber("");
       setPhotoPreview(updated.photo_url ?? ""); setSignaturePreview(updated.signature_url ?? "");
       setEligibleExams(await fetchEligibleExams(studentToken));
       setNotice("Your profile has been saved.");
@@ -189,7 +185,6 @@ export default function StudentDashboardPage() {
             <label className={labelClass}>Father’s name<input required value={profileForm.father_name} onChange={(event) => setProfileField("father_name", event.target.value)} className={inputClass}/></label>
             <label className={labelClass}>Mother’s name<input value={profileForm.mother_name} onChange={(event) => setProfileField("mother_name", event.target.value)} className={inputClass}/></label>
             <label className={`${labelClass} sm:col-span-2`}>Address<textarea required rows={3} value={profileForm.address} onChange={(event) => setProfileField("address", event.target.value)} className={`${inputClass} resize-y`} placeholder="House, street, locality, city"/></label>
-            <label className={labelClass}>Aadhaar number<input inputMode="numeric" autoComplete="off" maxLength={23} value={aadhaarNumber} onChange={(event) => setAadhaarNumber(event.target.value)} className={inputClass} placeholder={profile?.aadhaar_masked ? `Saved ${profile.aadhaar_masked}; enter again to update` : "12 digits"}/><span className="mt-1 block text-[9px] font-normal normal-case tracking-normal text-[#7b8794]">Aadhaar number is collected from your profile. No card upload is required. Format validation does not verify identity.</span></label>
             <ProfileImageField label="Student photo" preview={photoPreview} maxSize="2 MB" onChange={(file) => { setPhoto(file); setPhotoPreview(file ? URL.createObjectURL(file) : profile?.photo_url ?? ""); }} onError={setImageError} />
             <ProfileImageField label="Signature" preview={signaturePreview} maxSize="1 MB" onChange={(file) => { setSignature(file); setSignaturePreview(file ? URL.createObjectURL(file) : profile?.signature_url ?? ""); }} onError={setImageError} />
             {imageError && <p role="alert" className="sm:col-span-2 text-[10px] font-semibold text-red-700">{imageError}</p>}

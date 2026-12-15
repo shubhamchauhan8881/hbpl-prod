@@ -622,7 +622,7 @@ export async function quickApplyStudent(studentToken: string, examId: number): P
 export async function registerStudentAccount(data: {
   email: string; password: string; full_name: string; gender: string; phone: string; date_of_birth: string;
   father_name: string; mother_name: string; school_name: string; class_name: string; address: string;
-  photo: File; signature: File;
+  aadhaar_number: string; photo: File; signature: File;
 }): Promise<{ detail: string; user: StudentAccount }> {
   const body = new FormData();
   Object.entries(data).forEach(([key, value]) => body.append(key, value));

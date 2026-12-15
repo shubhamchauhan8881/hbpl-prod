@@ -44,6 +44,7 @@ def registration_data(email):
         "father_name": "Test Father",
         "mother_name": "Test Mother",
         "phone": "9876543210",
+        "aadhaar_number": "123456789012",
         "photo": SimpleUploadedFile("photo.png", image_content, content_type="image/png"),
         "signature": SimpleUploadedFile("signature.png", image_content, content_type="image/png"),
     }
