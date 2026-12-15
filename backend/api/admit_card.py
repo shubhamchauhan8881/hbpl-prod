@@ -39,13 +39,16 @@ DEVANAGARI_FONT_PATH = os.path.join(
 PAGE_WIDTH = 595.28
 PAGE_HEIGHT = 841.89
 
-# Field anchor coordinates tuned for current HBPL ADMIT CARD1.pdf
-NAME_X, NAME_Y = 34, 564
-DOB_X, DOB_Y = 34, 520
-ROLL_X, ROLL_Y = 34, 475
-CLASS_X, CLASS_Y = 295, 475
-CENTER_X, CENTER_Y = 34, 423
-ADDRESS_X, ADDRESS_START_Y = 34, 410
+# Field positions match the current HBPL 2027 A4 admit-card template. Values
+# start to the right of the printed labels and use the same baselines as them.
+VALUE_X = 124
+NAME_Y = 563
+ROLL_Y = 536
+CLASS_Y = 509
+DOB_Y = 482
+SCHOOL_Y = 455
+CENTER_Y = 398
+ADDRESS_Y = 368
 
 # Colour for text overlay
 TEXT_COLOR = HexColor("#000000")  # black
@@ -84,50 +87,66 @@ def _build_overlay(
     class_name: str,
     examination_center: str,
     center_address: str,
+    school_name: str = "",
+    page_width: float = PAGE_WIDTH,
+    page_height: float = PAGE_HEIGHT,
 ) -> bytes:
     """
     Build a transparent PDF page with the student admit card data written in
     the correct positions. Returns raw PDF bytes.
     """
     buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=(PAGE_WIDTH, PAGE_HEIGHT))
-
-    # Coordinates aligned to the updated HBPL ADMIT CARD1.pdf layout.
-    c.setFont("Helvetica-Bold", 11)
+    c = canvas.Canvas(buf, pagesize=(page_width, page_height))
+    c.scale(page_width / PAGE_WIDTH, page_height / PAGE_HEIGHT)
     c.setFillColor(TEXT_COLOR)
-    c.drawString(NAME_X, NAME_Y, _title_case(full_name)[:58])
 
-    # Date of Birth row
-    c.setFont("Helvetica-Bold", 11)
-    dob_text = date_of_birth.strftime("%d-%m-%Y") if date_of_birth else ""
-    c.drawString(DOB_X, DOB_Y, dob_text)
+    def draw_fitted(value, x, y, max_width, font_size=10):
+        value = (value or "").strip()
+        while font_size > 7 and c.stringWidth(value, "Helvetica-Bold", font_size) > max_width:
+            font_size -= 0.5
+        c.setFont("Helvetica-Bold", font_size)
+        c.drawString(x, y, value)
 
-    # Roll No and Class row
-    c.drawString(ROLL_X, ROLL_Y, (roll_number or "")[:30])
+    # Candidate details: place values in the blank column after each printed label.
+    draw_fitted(_title_case(full_name), VALUE_X, NAME_Y, 285, 10)
+
+    draw_fitted(roll_number, VALUE_X, ROLL_Y, 285, 10)
+
     # Draw class with superscript suffix if ordinal
+    c.setFont("Helvetica-Bold", 10)
     class_val = (class_name or "").strip()
     class_main, class_sup = _split_ordinal(class_val)
     if class_sup:
-        c.setFont("Helvetica-Bold", 11)
-        c.drawString(CLASS_X, CLASS_Y, "")
-        x = CLASS_X + c.stringWidth("", "Helvetica-Bold", 11)
-        c.drawString(x, CLASS_Y, class_main)
-        x += c.stringWidth(class_main, "Helvetica-Bold", 11)
+        draw_fitted(class_main, VALUE_X, CLASS_Y, 245, 10)
+        x = VALUE_X + c.stringWidth(class_main, "Helvetica-Bold", 10)
         c.setFont("Helvetica-Bold", 7)
         c.drawString(x, CLASS_Y + 5, class_sup)
-        c.setFont("Helvetica-Bold", 11)
     else:
-        c.drawString(CLASS_X, CLASS_Y, _title_case(class_name)[:26])
+        draw_fitted(_title_case(class_name), VALUE_X, CLASS_Y, 245, 10)
 
-    # Exam center and address row (supports up to 3 lines)
-    c.setFont("Helvetica-Bold", 10.5)
-    c.drawString(CENTER_X, CENTER_Y, _title_case(examination_center)[:70])
+    dob_text = date_of_birth.strftime("%d-%m-%Y") if date_of_birth else ""
+    draw_fitted(dob_text, VALUE_X, DOB_Y, 285, 10)
+    draw_fitted(_title_case(school_name), VALUE_X, SCHOOL_Y, 285, 10)
+
+    draw_fitted(_title_case(examination_center), VALUE_X, CENTER_Y, 285, 9.5)
     if center_address:
-        lines = [line.strip() for line in center_address.split("\n") if line.strip()][:2]
-        y = ADDRESS_START_Y
-        for line in lines:
-            c.drawString(ADDRESS_X, y, _title_case(line)[:86])
-            y -= 13
+        words = re.sub(r"[,\n]+", " ", center_address).split()
+        lines = []
+        current_line = ""
+        for word in words:
+            candidate = f"{current_line} {word}".strip()
+            if current_line and c.stringWidth(candidate, "Helvetica-Bold", 9.5) > 285:
+                lines.append(current_line)
+                current_line = word
+            else:
+                current_line = candidate
+        if current_line:
+            if len(lines) == 2:
+                lines[-1] = f"{lines[-1]} {current_line}"
+            else:
+                lines.append(current_line)
+        for index, line in enumerate(lines[:2]):
+            draw_fitted(_title_case(line), VALUE_X, ADDRESS_Y - index * 13, 285, 9.5)
 
     c.save()
     buf.seek(0)
@@ -249,6 +268,8 @@ def generate_admit_card(registration, template_path=None, exam=None) -> bytes:
         raise RuntimeError("pypdf is required to use a PDF admit-card template.")
 
     # Build the overlay page with the student's data
+    template_reader = PdfReader(template_path)
+    template_page = template_reader.pages[0]
     overlay_bytes = _build_overlay(
         full_name=registration.full_name,
         date_of_birth=registration.date_of_birth,
@@ -256,13 +277,13 @@ def generate_admit_card(registration, template_path=None, exam=None) -> bytes:
         class_name=registration.class_name or "",
         examination_center=registration.examination_center or "",
         center_address=registration.center_address or "",
+        school_name=getattr(registration, "school_name", "") or "",
+        page_width=float(template_page.mediabox.width),
+        page_height=float(template_page.mediabox.height),
     )
 
     # Merge overlay onto the template
-    template_reader = PdfReader(template_path)
     overlay_reader = PdfReader(io.BytesIO(overlay_bytes))
-
-    template_page = template_reader.pages[0]
     overlay_page = overlay_reader.pages[0]
 
     # Merge: overlay is transparent where no content is drawn

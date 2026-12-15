@@ -963,8 +963,9 @@ def _public_application_from_lookup(data):
     )
 
 
-def _render_and_store_admit_card(application):
-    if application.admit_card_file:
+def _render_and_store_admit_card(application, force=False):
+    previous_file_name = application.admit_card_file.name if application.admit_card_file else ""
+    if application.admit_card_file and not force:
         try:
             with application.admit_card_file.storage.open(application.admit_card_file.name, "rb") as stored:
                 pdf = stored.read()
@@ -997,6 +998,8 @@ def _render_and_store_admit_card(application):
         application.admit_card_issued_at = timezone.now()
         application.admit_card_generation_last_error = ""
         application.save(update_fields=["admit_card_file", "admit_card_issued_at", "admit_card_generation_last_error", "updated_at"])
+        if previous_file_name and previous_file_name != application.admit_card_file.name:
+            application.admit_card_file.storage.delete(previous_file_name)
         return pdf
     except Exception as exc:
         application.admit_card_generation_last_error = f"PDF generation failed ({type(exc).__name__}). Check Django logs for this enrollment."
