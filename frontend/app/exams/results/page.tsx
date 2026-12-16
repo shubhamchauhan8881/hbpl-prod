@@ -31,8 +31,10 @@ export default function ExamResultsPage() {
     setExamId("");
     setExams([]);
     setResult(null);
-    if (!sessionId || sessionId === "legacy") return;
-    fetchPublicResultExams(Number(sessionId)).then(setExams).catch(() => setExams([]));
+    if (!sessionId) return;
+    fetchPublicResultExams(sessionId === "legacy" ? "legacy" : Number(sessionId))
+      .then(setExams)
+      .catch(() => setExams([]));
   }, [sessionId]);
 
   async function handleLookup(e: React.FormEvent) {

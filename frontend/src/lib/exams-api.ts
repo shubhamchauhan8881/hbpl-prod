@@ -85,10 +85,15 @@ export async function deleteStaffExamPrize(adminToken: string, examId: number, p
   const response = await fetch(`${API}/api/v1/staff/exams/${examId}/prizes/${prizeId}/`, { method: "DELETE", headers: authHeaders(adminToken), cache: "no-store" });
   if (!response.ok) throw new Error("Unable to remove prize entry.");
 }
-export interface ResultExam { id: number; name: string; session_id: number | null }
+export interface ResultExam { id: number | "legacy"; name: string; session_id: number | null }
 
 export async function fetchPublicResultExams(sessionId: number | "legacy"): Promise<ResultExam[]> {
-  if (sessionId === "legacy") return [];
+  // Legacy registrations predate per-exam enrollment records, so those rows
+  // have no exam foreign key. Offer one legacy result set so the lookup form
+  // can still submit the roll number and date of birth.
+  if (sessionId === "legacy") {
+    return [{ id: "legacy", name: "Legacy examination results", session_id: null }];
+  }
   const response = await fetch(`${API}/api/v1/exams/`, { cache: "no-store" });
   const data = await response.json();
   if (!response.ok) throw new Error("Unable to load examinations for this session.");
