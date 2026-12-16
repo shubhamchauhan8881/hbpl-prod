@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {token} from "../layout";
+import { token } from "@/src/lib/staff-auth";
 const API=process.env.NEXT_PUBLIC_API_URL??"https://myhbpl.org";
 const categories=["Action","Ceremony","Team","Other"];
 type Photo={id:number;title:string;category:string;event:number|null;event_title?:string;image_url:string;thumbnail_url:string;is_published:boolean};

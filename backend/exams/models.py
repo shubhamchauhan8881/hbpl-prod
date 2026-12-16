@@ -338,6 +338,7 @@ class ExamApplication(models.Model):
     student = models.ForeignKey(StudentProfile, on_delete=models.CASCADE, related_name="applications")
     centre = models.ForeignKey(ExamCentre, null=True, blank=True, on_delete=models.SET_NULL, related_name="applications")
     application_number = models.CharField(max_length=80, unique=True, null=True, blank=True)
+    roll_number = models.CharField(max_length=80, unique=True, null=True, blank=True)
     status = models.CharField(max_length=30, choices=Status.choices, default=Status.DRAFT)
     admit_card_published = models.BooleanField(default=False)
     results_published = models.BooleanField(default=False)

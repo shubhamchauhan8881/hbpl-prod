@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { mediaUrl } from "@/src/lib/api";
-import { token } from "../../layout";
+import { token } from "@/src/lib/staff-auth";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "https://myhbpl.org";
 const V1 = `${API}/api/v1/cricket`;

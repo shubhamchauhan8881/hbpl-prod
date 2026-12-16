@@ -5,7 +5,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.shortcuts import get_object_or_404
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse, HttpResponse, Http404
 from pathlib import Path
 from io import BytesIO
 from types import SimpleNamespace
@@ -427,7 +427,7 @@ class ApplicationSerializer(serializers.ModelSerializer):
     class Meta:
         model = ExamApplication
         fields = [
-            "id", "exam", "exam_id", "application_number", "status", "admit_card_published", "results_published", "full_name", "father_name",
+            "id", "exam", "exam_id", "application_number", "roll_number", "status", "admit_card_published", "results_published", "full_name", "father_name",
             "mother_name", "date_of_birth", "phone", "email", "school_name", "class_name", "address",
             "notes", "submitted_at", "reviewed_at", "review_notes", "documents", "events", "result",
             "centre", "admit_card_url", "admit_card_available", "admit_card_generation_status", "admit_card_email_status", "admit_card_issued_at", "certificate_url", "certificate_available", "certificate_number", "certificate_issued_at",
@@ -436,7 +436,7 @@ class ApplicationSerializer(serializers.ModelSerializer):
         ]
 
         read_only_fields = [
-            "id", "exam", "application_number", "status", "admit_card_published", "results_published", "submitted_at", "reviewed_at",
+            "id", "exam", "application_number", "roll_number", "status", "admit_card_published", "results_published", "submitted_at", "reviewed_at",
             "review_notes", "documents", "events", "created_at", "updated_at",
             "centre", "admit_card_url", "admit_card_issued_at", "certificate_url", "certificate_number", "certificate_issued_at",
             "admit_card_email_sent_at", "admit_card_email_last_error", "certificate_email_sent_at", "certificate_email_last_error",
@@ -587,14 +587,16 @@ class ApplicationSerializer(serializers.ModelSerializer):
 
 
 class PublicApplicationLookupSerializer(serializers.Serializer):
-    application_number = serializers.CharField(max_length=80)
+    roll_number = serializers.CharField(max_length=80, required=False)
+    application_number = serializers.CharField(max_length=80, required=False)
     date_of_birth = serializers.DateField()
 
-    def validate_application_number(self, value):
-        value = value.strip()
-        if not value:
-            raise serializers.ValidationError("Enter your enrollment number.")
-        return value
+    def validate(self, attrs):
+        identifier = (attrs.get("roll_number") or attrs.get("application_number") or "").strip()
+        if not identifier:
+            raise serializers.ValidationError({"roll_number": "Enter your roll number."})
+        attrs["identifier"] = identifier
+        return attrs
 
 
 class ExamGrievanceSerializer(serializers.ModelSerializer):
@@ -759,11 +761,13 @@ class StaffExamResultSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         application = validated_data["application"]
         validated_data.setdefault("exam", application.exam)
-        validated_data.setdefault("roll_number", application.application_number or "")
+        validated_data.setdefault("roll_number", application.roll_number or "")
         return super().create(validated_data)
 
     def update(self, instance, validated_data):
         validated_data.pop("application", None)
+        if instance.application_id:
+            validated_data["roll_number"] = instance.application.roll_number or ""
         return super().update(instance, validated_data)
 
 
@@ -956,17 +960,22 @@ class PublicExamDetailView(generics.RetrieveAPIView):
 
 
 def _public_application_from_lookup(data):
-    return get_object_or_404(
+    from django.db.models import Q
+    matches = list(
         ExamApplication.objects.select_related("exam", "exam__session", "student", "centre", "result__copy_file")
-        .prefetch_related("documents"),
-        application_number__iexact=data["application_number"],
-        date_of_birth=data["date_of_birth"],
+        .prefetch_related("documents").filter(
+            Q(roll_number__iexact=data["identifier"]) | Q(application_number__iexact=data["identifier"]),
+            date_of_birth=data["date_of_birth"],
+        )[:2]
     )
+    if len(matches) != 1:
+        raise Http404
+    return matches[0]
 
 
 def _render_and_store_admit_card(application, force=False):
     previous_file_name = application.admit_card_file.name if application.admit_card_file else ""
-    if application.admit_card_file and not force:
+    if application.admit_card_file and application.roll_number and not force:
         try:
             with application.admit_card_file.storage.open(application.admit_card_file.name, "rb") as stored:
                 pdf = stored.read()
@@ -982,15 +991,24 @@ def _render_and_store_admit_card(application, force=False):
         published_plan = ExamSeatingPlan.objects.filter(
             exam=application.exam, centre=centre, status="published",
         ).first() if centre else None
+        draft_plan_exists = bool(centre and ExamSeatingPlan.objects.filter(
+            exam=application.exam, centre=centre, status="draft",
+        ).exists())
+        if draft_plan_exists and not published_plan:
+            raise ValueError("Publish this centre's seating plan before generating the admit card so room, desk, and seat details are included.")
         assignment = next(
             (row for row in published_plan.assignments if row.get("application_id") == application.pk),
             None,
         ) if published_plan else None
+        if published_plan and not assignment:
+            raise ValueError("This student has no seat in the published seating plan. Update and publish the plan before generating the admit card.")
         room = published_plan.rooms[assignment["room"]] if assignment else {}
         desk = room.get("desks", [])[assignment["desk"]] if assignment else {}
+        roll_number = application.roll_number or _issue_exam_roll_number(application)
         registration = SimpleNamespace(
             full_name=application.full_name, date_of_birth=application.date_of_birth,
-            roll_number=application.application_number or f"APP-{application.pk}", class_name=application.class_name,
+            enrollment_number=application.application_number or "",
+            roll_number=roll_number, class_name=application.class_name,
             school_name=application.school_name, examination_center=centre.name if centre else "", center_address="",
             centre=centre, seat_assignment={
                 "room": room.get("label", ""), "desk": desk.get("label", ""), "seat": assignment.get("seat", ""),
@@ -1014,7 +1032,8 @@ def _render_and_store_admit_card(application, force=False):
         )
         application.admit_card_issued_at = timezone.now()
         application.admit_card_generation_last_error = ""
-        application.save(update_fields=["admit_card_file", "admit_card_issued_at", "admit_card_generation_last_error", "updated_at"])
+        application.roll_number = roll_number
+        application.save(update_fields=["roll_number", "admit_card_file", "admit_card_issued_at", "admit_card_generation_last_error", "updated_at"])
         if previous_file_name and previous_file_name != application.admit_card_file.name:
             application.admit_card_file.storage.delete(previous_file_name)
         return pdf
@@ -1083,6 +1102,7 @@ class PublicApplicationLookupView(APIView):
         admit_card_available = bool(application.status == ExamApplication.Status.APPROVED and application.admit_card_published and (not application.exam.centres.exists() or application.centre_id))
         return Response({
             "application_number": application.application_number,
+            "roll_number": application.roll_number,
             "student_name": application.full_name,
             "exam_name": application.exam.name,
             "session_name": application.exam.session.name if application.exam.session_id else "",
@@ -1716,6 +1736,26 @@ def _issue_application_number(exam):
     return f"{prefix}{number:04d}"
 
 
+def _issue_exam_roll_number(application):
+    """Issue a stable, separator-free roll number when the admit card is generated."""
+    from django.db import transaction
+    with transaction.atomic():
+        sequence, _ = ApplicationNumberSequence.objects.select_for_update().get_or_create(exam=application.exam)
+        year = getattr(getattr(application.exam, "exam_date", None), "year", None) or timezone.localdate().year
+        default_prefix = f"HBPL{year % 100:02d}"
+        raw_prefix = application.exam.application_prefix or default_prefix
+        prefix = re.sub(r"[^A-Z0-9]", "", raw_prefix.upper())[:20] or default_prefix
+        number = sequence.next_number
+        while True:
+            candidate = f"{prefix}{number:04d}"
+            if not ExamApplication.objects.filter(Q(application_number=candidate) | Q(roll_number=candidate)).exists():
+                break
+            number += 1
+        sequence.next_number = number + 1
+        sequence.save(update_fields=["next_number"])
+        return candidate
+
+
 def _cashfree_request(method, path, payload=None):
     app_id = settings.CASHFREE_APP_ID
     secret = settings.CASHFREE_SECRET_KEY
@@ -2261,7 +2301,8 @@ class StaffExamTemplatePreviewView(APIView):
                 if kind == "admit-card":
                     demo_student = SimpleNamespace(
                         full_name="Aarav Sharma", date_of_birth=date(2012, 6, 15),
-                        roll_number="HBPL27DEMO01", class_name="8", school_name="Demo Public School",
+                        enrollment_number="HBPL27ENR01", roll_number="HBPL27DEMO01",
+                        class_name="8", school_name="Demo Public School",
                         examination_center="HBPL Demo Centre", center_address="12 Sample Road, New Delhi",
                         student_image=None, signature_image=None,
                     )
@@ -2782,6 +2823,8 @@ class StaffApplicationAdmitCardRegenerateView(APIView):
             return Response({"detail": "Assign an exam centre before generating this admit card."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             _render_and_store_admit_card(application, force=True)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception:
             logger.exception("Could not regenerate admit card for application id=%s", application.pk)
             return Response(
@@ -3100,8 +3143,12 @@ class StaffExamResultCopyImportView(APIView):
         files = request.FILES.getlist("files")
         if not files:
             return Response({"detail": "Choose one or more PDF exam copies."}, status=status.HTTP_400_BAD_REQUEST)
-        applications = ExamApplication.objects.filter(exam_id=exam_id, status=ExamApplication.Status.APPROVED).only("id", "exam_id", "application_number")
-        by_roll_number = {item.application_number.strip().casefold(): item for item in applications if item.application_number}
+        applications = ExamApplication.objects.filter(exam_id=exam_id, status=ExamApplication.Status.APPROVED).only("id", "exam_id", "application_number", "roll_number")
+        by_roll_number = {}
+        for item in applications:
+            for value in (item.roll_number, item.application_number):
+                if value:
+                    by_roll_number[value.strip().casefold()] = item
         uploaded, not_found, rejected = 0, [], []
         for uploaded_file in files:
             roll_number = Path(uploaded_file.name).stem.strip()
@@ -3110,7 +3157,7 @@ class StaffExamResultCopyImportView(APIView):
                 not_found.append(roll_number or uploaded_file.name)
                 continue
             try:
-                result, _ = ExamResult.objects.get_or_create(application=application, defaults={"exam_id": exam_id, "roll_number": application.application_number or ""})
+                result, _ = ExamResult.objects.get_or_create(application=application, defaults={"exam_id": exam_id, "roll_number": application.roll_number or ""})
                 _save_exam_result_copy(result, uploaded_file, request.user)
                 uploaded += 1
             except serializers.ValidationError as exc:

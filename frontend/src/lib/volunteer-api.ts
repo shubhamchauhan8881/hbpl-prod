@@ -27,6 +27,15 @@ async function request<T>(token: string, path: string, init?: RequestInit): Prom
 
 export const getMyVolunteerApplication = (studentToken: string) => request<{ application: VolunteerApplication | null; account_email: string; aadhaar_enabled: boolean; signed_declaration_enabled: boolean }>(studentToken, "/api/volunteer-application/");
 export const submitVolunteerApplication = (studentToken: string, body: FormData) => request<{ application: VolunteerApplication; reference: string }>(studentToken, "/api/volunteer-application/", { method: "POST", body });
+export async function submitPublicVolunteerApplication(body: FormData): Promise<{ application: VolunteerApplication; reference: string }> {
+  const response = await fetch(`${API}/api/volunteer-application/`, { method: "POST", body, cache: "no-store" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = typeof data.detail === "string" ? data.detail : Object.entries(data).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") : value}`).join("; ");
+    throw new Error(detail || `Request failed (${response.status}).`);
+  }
+  return data as { application: VolunteerApplication; reference: string };
+}
 export const getStaffVolunteerApplications = (staffToken: string) => request<VolunteerApplication[]>(staffToken, "/api/admin/volunteer-applications/");
 export async function downloadStaffVolunteerCard(staffToken: string, applicationId: number): Promise<Blob> {
   const response = await fetch(`${API}/api/admin/volunteer-applications/${applicationId}/card/`, { headers: { Authorization: `Token ${staffToken}` }, cache: "no-store" });

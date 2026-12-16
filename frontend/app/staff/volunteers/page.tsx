@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { token } from "../layout";
+import { token } from "@/src/lib/staff-auth";
 import { mediaUrl } from "@/src/lib/api";
 import VolunteerReviewQueue from "./VolunteerReviewQueue";
 

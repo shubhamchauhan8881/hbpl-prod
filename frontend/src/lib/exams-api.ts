@@ -162,6 +162,7 @@ export interface StudentApplication {
   id: number;
   exam: ManagedExam;
   application_number: string | null;
+  roll_number: string | null;
   status: string;
   admit_card_published: boolean;
   results_published: boolean;

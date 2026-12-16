@@ -211,7 +211,12 @@ def _render_html_admit_card(registration, template_path, exam=None) -> bytes:
 
     centre = getattr(registration, "examination_center", "") or getattr(registration, "centre_name", "")
     centre_address = getattr(registration, "center_address", "") or getattr(registration, "centre_address", "")
-    application_number = getattr(registration, "roll_number", "") or getattr(registration, "application_number", "")
+    roll_number = getattr(registration, "roll_number", "") or ""
+    enrollment_number = (
+        getattr(registration, "enrollment_number", "")
+        or getattr(registration, "application_number", "")
+        or roll_number
+    )
     exam_date = getattr(exam, "exam_date", None) if exam else None
     seat_assignment = getattr(registration, "seat_assignment", None) or {}
     centre_obj = getattr(registration, "centre", None)
@@ -230,7 +235,9 @@ def _render_html_admit_card(registration, template_path, exam=None) -> bytes:
         "exam_time": exam_time,
         "exam_duration": duration,
         "student_name": getattr(registration, "full_name", ""),
-        "application_number": application_number,
+        "application_number": enrollment_number,
+        "enrollment_number": enrollment_number,
+        "roll_number": roll_number or enrollment_number,
         "student_class": getattr(registration, "class_name", "") or "",
         "student_dob": _format_date(getattr(registration, "date_of_birth", None)),
         "school_name": getattr(registration, "school_name", "") or "",
@@ -239,7 +246,6 @@ def _render_html_admit_card(registration, template_path, exam=None) -> bytes:
         "room_name": seat_assignment.get("room", ""),
         "desk_name": seat_assignment.get("desk", ""),
         "seat_number": seat_assignment.get("seat", ""),
-        "application_number": application_number,
         "student_photo_data_uri": _file_data_uri(
             getattr(registration, "student_photo", None) or getattr(registration, "student_image", None)
         ),

@@ -3,12 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
+import { token } from "@/src/lib/staff-auth";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "https://myhbpl.org";
-export function token() {
-  return typeof window !== "undefined" ? localStorage.getItem("admin_token") ?? "" : "";
-}
-
 interface NavItem { href: string; label: string; exact?: boolean }
 interface NavSection { section: string; items: NavItem[] }
 

@@ -546,13 +546,13 @@ class ExamResultLookupView(APIView):
         else:
             legacy_query = ExamRegistration.objects.none() if session_id else ExamRegistration.objects.filter(roll_number__iexact=identifier)
         legacy = list(legacy_query[:2])
-        application_query = ExamApplication.objects.filter(application_number__iexact=identifier)
+        application_query = ExamApplication.objects.filter(roll_number__iexact=identifier)
         if session_id and session_id != "legacy":
             application_query = application_query.filter(exam__session_id=session_id)
         elif session_id == "legacy":
             application_query = application_query.none()
         applications = list(application_query[:2])
-        # A printed enrollment number is a lookup key only when it identifies one record.
+        # Published results are searched by the roll number issued with the admit card.
         if len(legacy) + len(applications) != 1:
             return Response(no_match, status=status.HTTP_404_NOT_FOUND)
         if legacy:
@@ -570,7 +570,7 @@ class ExamResultLookupView(APIView):
             return Response(no_match, status=status.HTTP_404_NOT_FOUND)
         return Response({
             "source": "application", "exam_id": application.exam_id, "examination_name": application.exam.name, "full_name": application.full_name,
-            "roll_number": application.application_number, "date_of_birth": application.date_of_birth,
+            "roll_number": application.roll_number, "date_of_birth": application.date_of_birth,
             "school_name": application.school_name, "class_name": application.class_name,
             "result_status": "published", "publish_admit_card": application.admit_card_published,
             "marks_obtained": result.obtained_marks, "total_marks": result.total_marks,

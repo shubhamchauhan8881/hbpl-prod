@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { token } from "../../layout";
+import { token } from "@/src/lib/staff-auth";
 import { deleteStaffExamPrize, ExamPrize, fetchStaffExams, fetchStaffExamPrizes, ManagedExam, saveStaffExamPrize } from "@/src/lib/exams-api";
 
 const input = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800";

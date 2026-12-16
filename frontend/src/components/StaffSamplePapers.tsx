@@ -9,7 +9,7 @@ import {
   ManagedExam,
   uploadStaffSamplePaper,
 } from "@/src/lib/exams-api";
-import { token } from "@/app/staff/layout";
+import { token } from "@/src/lib/staff-auth";
 
 const inputClass = "mt-1.5 w-full rounded-xl border border-[#d7d9d8] bg-white px-3.5 py-3 text-[13px] text-[#213147] outline-none transition placeholder:text-[#9aa2ac] focus:border-[#a36d17] focus:ring-2 focus:ring-[#a36d17]/15";
 const labelClass = "block text-[11px] font-semibold text-[#586679]";

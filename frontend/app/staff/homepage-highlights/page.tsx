@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {token} from "../layout";
+import { token } from "@/src/lib/staff-auth";
 const API=process.env.NEXT_PUBLIC_API_URL??"https://myhbpl.org";
 function Editor({kind}:{kind:"toppers"|"videos"}) {
  const [items,setItems]=useState<any[]>([]),[editing,setEditing]=useState<any>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[preview,setPreview]=useState("");

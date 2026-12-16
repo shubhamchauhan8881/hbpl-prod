@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import StaffExamsPage from "../../page";
+import StaffExamsPage from "../../StaffExamsPage";
 
 export default function EditExaminationPage() {
   const params = useParams<{ id: string }>();

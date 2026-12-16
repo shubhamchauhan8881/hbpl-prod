@@ -1,7 +1,7 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
-import { token } from "../layout";
+import { token } from "@/src/lib/staff-auth";
 import {
   downloadMarksOMRTemplate, fetchApplicationMarksOMR, MarksOMRDetails, MarksOMRPreview,
   MarksOMRSaveSummary, ManagedExam, saveApplicationMarksOMR, StudentApplication,

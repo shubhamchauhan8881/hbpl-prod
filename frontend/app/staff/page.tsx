@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiRequestError, fetchStaffApplications, fetchStaffExamCentres, fetchStaffExams, fetchStaffSessions, ManagedExam, StudentApplication } from "@/src/lib/exams-api";
-import { token } from "./layout";
+import { token } from "@/src/lib/staff-auth";
 
 export default function StaffDashboard() {
   const [exams, setExams] = useState<ManagedExam[]>([]);

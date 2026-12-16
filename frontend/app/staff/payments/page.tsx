@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { token } from "../layout";
+import { token } from "@/src/lib/staff-auth";
 import { acceptStaffExamPayment, fetchStaffExamPayments, fetchStaffExams, ManagedExam, StaffExamPayment } from "@/src/lib/exams-api";
 
 const statusLabel: Record<StaffExamPayment["status"], string> = {

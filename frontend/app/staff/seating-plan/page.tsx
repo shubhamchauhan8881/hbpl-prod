@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { token } from "../layout";
+import { token } from "@/src/lib/staff-auth";
 import {
   downloadSeatingPDF, ExamCentre, fetchSeatingPlan, fetchStaffExamCentres, fetchStaffExams,
   generateAllSeating, ManagedExam, SeatingPlanData, SeatingRoom, updateSeatingPlan,

@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { token } from "../layout";
+import { token } from "@/src/lib/staff-auth";
 import { sendStaffEmailTest } from "@/src/lib/exams-api";
 
 export default function StaffEmailTestPage() {

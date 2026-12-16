@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { token } from "../layout";
+import { token } from "@/src/lib/staff-auth";
 import MarksOMRUpload from "./MarksOMRUpload";
 import { assignStaffApplicationCentre, autoAssignStaffApplicationCentres, ExamCentre, exportStaffApplications, fetchStaffApplicationFilterOptions, fetchStaffApplicationPage, fetchStaffExamCentres, fetchStaffExams, ManagedExam, publishStaffApplications, regenerateStaffApplicationAdmitCard, StudentApplication, transitionStaffApplication } from "@/src/lib/exams-api";
 

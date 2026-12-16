@@ -142,8 +142,10 @@ def parse_list(raw, name):
 
 class MyVolunteerApplicationView(APIView):
     authentication_classes = [TokenAuthentication]
-    permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_permissions(self):
+        return [AllowAny()] if self.request.method == "POST" else [IsAuthenticated()]
 
     def get(self, request):
         application = VolunteerApplication.objects.filter(applicant=request.user).prefetch_related("activities", "education_certificates").first()
@@ -153,14 +155,19 @@ class MyVolunteerApplicationView(APIView):
                          "signed_declaration_enabled": settings.VOLUNTEER_SIGNED_DECLARATION_ENABLED})
 
     def post(self, request):
-        existing = VolunteerApplication.objects.filter(applicant=request.user).first()
+        applicant = request.user if request.user.is_authenticated else None
+        existing = VolunteerApplication.objects.filter(applicant=applicant).first() if applicant else None
         if existing and existing.status != "correction_requested":
             return Response({"detail": "An application already exists. Check your dashboard for its status."}, status=409)
         serializer = ApplicationInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
-        if values["email"].casefold() != (request.user.email or "").casefold():
+        if applicant and values["email"].casefold() != (request.user.email or "").casefold():
             return Response({"email": "Use the email address on your signed-in account. If it has changed, update it in your account profile first."}, status=400)
+        if not applicant and VolunteerApplication.objects.filter(
+            email__iexact=values["email"], status__in=("submitted", "correction_requested", "approved"),
+        ).exists():
+            return Response({"detail": "An application with this email is already under review or approved. Contact HBPL if you need to update it."}, status=409)
         try:
             roles = parse_list(request.data.get("preferred_roles", "[]"), "Preferred roles")
             if not 1 <= len(roles) <= 6 or any(not isinstance(role, str) or not role.strip() or len(role) > 100 for role in roles):
@@ -199,10 +206,16 @@ class MyVolunteerApplicationView(APIView):
             return Response({"detail": str(exc)}, status=400)
 
         with transaction.atomic():
-            application, created = VolunteerApplication.objects.select_for_update().get_or_create(
-                applicant=request.user, defaults={**values, "preferred_roles": [role.strip() for role in roles]})
-            if not created and application.status != "correction_requested":
-                return Response({"detail": "An application already exists."}, status=409)
+            if applicant:
+                application, created = VolunteerApplication.objects.select_for_update().get_or_create(
+                    applicant=applicant, defaults={**values, "preferred_roles": [role.strip() for role in roles]})
+                if not created and application.status != "correction_requested":
+                    return Response({"detail": "An application already exists."}, status=409)
+            else:
+                application = VolunteerApplication.objects.create(
+                    applicant=None, **values, preferred_roles=[role.strip() for role in roles],
+                )
+                created = True
             for key, value in values.items():
                 setattr(application, key, value)
             application.preferred_roles = [role.strip() for role in roles]

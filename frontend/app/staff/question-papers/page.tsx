@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { token } from "../layout";
+import { token } from "@/src/lib/staff-auth";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "https://myhbpl.org";
 const root = `${API}/api/v1/staff/question-papers`;

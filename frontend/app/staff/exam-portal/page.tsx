@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { token } from "../layout";
+import { token } from "@/src/lib/staff-auth";
 import { mediaUrl } from "@/src/lib/api";
 import StaffSamplePapers from "@/src/components/StaffSamplePapers";
 
@@ -212,7 +212,7 @@ function SyllabusSection() {
 
 interface Paper { id: number; class_name: string; title: string; file_url: string; external_url: string; order: number }
 
-export function LegacyPapersSection() {
+function LegacyPapersSection() {
   const [items, setItems] = useState<Paper[]>([]);
   const [editing, setEditing] = useState<Partial<Paper> | null>(null);
   const [file, setFile] = useState<File | null>(null);

@@ -174,7 +174,7 @@ class VolunteerEnquiry(models.Model):
 
 class VolunteerApplication(models.Model):
     STATUS = [("submitted", "Submitted"), ("correction_requested", "Correction requested"), ("approved", "Approved"), ("rejected", "Rejected")]
-    applicant = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="volunteer_application")
+    applicant = models.OneToOneField(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="volunteer_application")
     public_volunteer = models.OneToOneField(Volunteer, null=True, blank=True, on_delete=models.SET_NULL)
     reference = models.CharField(max_length=30, unique=True, null=True, blank=True)
     status = models.CharField(max_length=24, choices=STATUS, default="submitted")
