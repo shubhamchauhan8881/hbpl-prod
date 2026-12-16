@@ -25,8 +25,8 @@ h1 { display:inline-block; padding:1mm 12mm; margin:0; background:var(--red); bo
 .schedule small { font-size:8pt; font-weight:bold; }
 .schedule strong { margin:1mm 0 .5mm; font-size:12pt; white-space:nowrap; }
 .schedule .detail { font-size:8pt; }
-main { padding:2mm 2mm 0; }
-.row { display:grid; grid-template-columns: 1fr 52mm; gap:2mm; margin-bottom:1.8mm; }
+main { padding:1mm 2mm 0; }
+.row { display:grid; grid-template-columns: 1fr 52mm; gap:2mm; margin-bottom:1mm; }
 .panel,.signature,.instructions { border:1px solid var(--line); border-radius:4px; overflow:hidden; }
 h2 { margin:0; padding:1.6mm 4mm; font-size:11pt; letter-spacing:.035em; background:var(--blue); color:white; }
 .red h2 { background:var(--red); }
@@ -46,17 +46,17 @@ dd { margin:0; padding:2mm 3mm; }
 .instructions section + section { border-left:1px solid var(--line); }
 .instructions h2 { font-size:9.4pt; letter-spacing:0; padding-left:3mm; }
 ol { list-style:none; counter-reset:step; margin:1.5mm 2mm 2mm; padding:0; font-size:7.5pt; line-height:1.22; }
-li { counter-increment:step; position:relative; padding-left:8mm; min-height:4.8mm; margin:.6mm 0; }
+li { counter-increment:step; position:relative; padding-left:8mm; min-height:4mm; margin:.35mm 0; }
 li::before { content:counter(step); position:absolute; left:0; top:0; width:6mm; height:5.2mm; border-radius:100%; background:var(--blue); color:white; display:grid; place-items:center; font-weight:bold; }
 .red li::before { background:var(--red); }
 [lang="hi"] { font-family:"Nirmala UI","Noto Sans Devanagari",sans-serif; }
-.signatures { display:grid; grid-template-columns:repeat(3,1fr); gap:2mm; margin-top:1.8mm; }
-.signature { min-height:22mm; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; text-align:center; padding:1.5mm 1mm; font-size:8pt; }
+.signatures { display:grid; grid-template-columns:repeat(3,1fr); gap:2mm; margin-top:1mm; }
+.signature { min-height:18mm; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; text-align:center; padding:1.5mm 1mm; font-size:8pt; }
 .signature .signature-image { max-width:45mm; max-height:10mm; margin:0 auto 1mm; object-fit:contain; }
 .signature::before { content:""; width:78%; border-top:1px solid var(--blue); margin-bottom:1.6mm; }
 .signature small { font-size:7pt; color:#506882; margin-top:.7mm; }
-footer { display:grid; grid-template-columns:1.15fr 1.28fr .9fr; align-items:stretch; margin-top:auto; background:#e8f2fa; border-top:1px solid var(--line); font-size:8.5pt; }
-footer div { padding:3mm 4mm; align-content:center; }
+footer { display:grid; break-inside:avoid; grid-template-columns:1.15fr 1.28fr .9fr; align-items:stretch; margin-top:auto; background:#e8f2fa; border-top:1px solid var(--line); font-size:8.5pt; }
+footer div { padding:2mm 4mm; align-content:center; }
 footer strong,footer a { color:var(--blue); font-weight:bold; }
 footer a { text-decoration:none; }
 .footer-message { background:var(--blue); border-left:2mm solid var(--red); color:white; text-align:center; font-style:italic; }
