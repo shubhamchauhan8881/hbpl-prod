@@ -889,6 +889,10 @@ export async function transitionStaffApplication(adminToken: string, id: number,
   return request<StudentApplication>(adminToken, `/api/v1/staff/applications/${id}/transition/`, { method: "POST", body: JSON.stringify({ status, note }) });
 }
 
+export async function regenerateStaffApplicationAdmitCard(adminToken: string, id: number): Promise<StudentApplication> {
+  return request<StudentApplication>(adminToken, `/api/v1/staff/applications/${id}/admit-card/regenerate/`, { method: "POST" });
+}
+
 export async function publishStaffApplications(adminToken: string, data: { document: "admit_card" | "results"; exam_id?: number; application_ids?: number[]; class?: string; school?: string; status?: string; search?: string }): Promise<{ published: number; corrected?: number; skipped: number; already_published?: number; generation_failed?: number; email_queued?: number; email_missing?: number }> {
   return request<{ published: number; corrected?: number; skipped: number; already_published?: number; generation_failed?: number; email_queued?: number; email_missing?: number }>(adminToken, "/api/v1/staff/applications/publish/", {
     method: "POST", body: JSON.stringify(data),

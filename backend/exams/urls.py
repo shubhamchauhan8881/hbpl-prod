@@ -70,6 +70,7 @@ urlpatterns = [
     path("staff/applications/auto-assign-centres/", api.StaffAutoAssignCentresView.as_view(), name="staff-auto-assign-centres"),
     path("staff/applications/publish/", api.StaffApplicationPublicationView.as_view(), name="staff-application-publication"),
     path("staff/applications/<int:pk>/grievances/", api.StaffApplicationGrievanceListView.as_view(), name="staff-application-grievances"),
+    path("staff/applications/<int:pk>/admit-card/regenerate/", api.StaffApplicationAdmitCardRegenerateView.as_view(), name="staff-application-admit-card-regenerate"),
     path("staff/applications/<int:pk>/", api.StaffApplicationDetailView.as_view(), name="staff-application-detail"),
     path("staff/grievances/<int:pk>/", api.StaffGrievanceDetailView.as_view(), name="staff-grievance-detail"),
     path("staff/applications/<int:pk>/transition/", api.StaffApplicationTransitionView.as_view(), name="staff-application-transition"),
