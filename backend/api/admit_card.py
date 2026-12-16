@@ -308,6 +308,16 @@ def generate_admit_card(registration, template_path=None, exam=None) -> bytes:
         )
 
     if os.path.splitext(template_path)[1].lower() in {".html", ".htm"}:
+        with open(template_path, "r", encoding="utf-8-sig") as source:
+            html_template = source.read()
+        # A saved HTML file without student data placeholders is only a blank
+        # layout. Render the official data-driven HBPL template instead.
+        required_fields = ("student_name", "roll_number", "student_dob")
+        if any(
+            not re.search(r"{{\s*" + field + r"\s*}}", html_template)
+            for field in required_fields
+        ):
+            template_path = TEMPLATE_PATH
         return _render_html_admit_card(registration, template_path, exam=exam)
 
     if not _PYPDF_AVAILABLE:
