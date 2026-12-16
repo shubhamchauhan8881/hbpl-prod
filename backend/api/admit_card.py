@@ -27,7 +27,8 @@ except ImportError:
 # Default HTML template used when an exam has no uploaded document template.
 # ---------------------------------------------------------------------------
 TEMPLATE_PATH = os.path.join(
-    os.path.dirname(__file__), "templates", "documents", "default_admit_card.html"
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+    "HBPL_Admit_Card_2027_Seating_Plan (2).html",
 )
 DEVANAGARI_FONT_PATH = os.path.join(
     settings.BASE_DIR, "api", "assets", "fonts", "NotoSansDevanagari-Regular.ttf"
@@ -257,6 +258,20 @@ def _render_html_admit_card(registration, template_path, exam=None) -> bytes:
 
     with open(template_path, "r", encoding="utf-8-sig") as source:
         template = source.read()
+    # Older exam-specific uploads used this label and omitted the barcode
+    # bars. Keep those existing templates aligned with the current HBPL card.
+    template = template.replace("ENROLLMENT NUMBER", "APPLICATION NUMBER")
+    template = template.replace(
+        '<div class="barcode"><strong>{{ enrollment_number }}</strong></div>',
+        '<div class="barcode"><span class="barcode-bars" aria-hidden="true"></span>'
+        '<strong>{{ enrollment_number }}</strong></div>',
+    )
+    if ".barcode-bars" not in template:
+        template = template.replace(
+            ".barcode img { display:block; width:100%; height:10mm; margin:0 auto .8mm; }",
+            ".barcode img,.barcode-bars { display:block; width:100%; height:10mm; margin:0 auto .8mm; }\n"
+            ".barcode-bars { background:repeating-linear-gradient(90deg,#111 0 1px,#fff 1px 2px,#111 2px 4px,#fff 4px 5px,#111 5px 6px,#fff 6px 9px,#111 9px 11px,#fff 11px 13px); }",
+        )
     html = Template(template).render(Context(context))
     if seat_assignment and 'data-seating-field="room"' in html:
         from html import escape
