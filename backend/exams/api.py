@@ -67,8 +67,8 @@ from .models import (
     StudentProfile,
 )
 from .result_uploads import MARKS_COLUMNS, publish_staged_result, read_marks_workbook, read_uploaded_pdfs, save_marks_omr, score_snapshot, validate_score, validate_pdf_bytes
-from core.models import MediaAsset
-from core.emailing import send_configured_email, send_templated_email
+from core.models import EmailServiceConfiguration, MediaAsset
+from core.emailing import get_email_connection, send_configured_email, send_templated_email
 from api.models import ExamRegistration
 from api.admit_card import generate_admit_card
 from api.certificate import generate_participation_certificate
@@ -2220,6 +2220,75 @@ class StaffEmailTestView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
         return Response({"success": True, "detail": f"Test email accepted for delivery to {email}."})
+
+
+class StaffEmailSettingsView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsStaffUser]
+
+    class Input(serializers.Serializer):
+        host = serializers.CharField(max_length=255)
+        port = serializers.IntegerField(min_value=1, max_value=65535)
+        username = serializers.CharField(max_length=255)
+        password = serializers.CharField(max_length=500, required=False, allow_blank=True, write_only=True)
+        from_email = serializers.EmailField()
+        from_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+        use_tls = serializers.BooleanField(default=True)
+        use_ssl = serializers.BooleanField(default=False)
+
+        def validate(self, attrs):
+            if attrs["use_tls"] and attrs["use_ssl"]:
+                raise serializers.ValidationError("Choose either TLS or SSL, not both.")
+            return attrs
+
+    @staticmethod
+    def _data(configuration):
+        if not configuration:
+            return {"configured": False, "host": "smtp.gmail.com", "port": 587, "username": "", "from_email": "", "from_name": "", "use_tls": True, "use_ssl": False, "has_password": False}
+        return {
+            "configured": True, "host": configuration.host, "port": configuration.port,
+            "username": configuration.username, "from_email": configuration.from_email,
+            "from_name": configuration.from_name, "use_tls": configuration.use_tls,
+            "use_ssl": configuration.use_ssl, "has_password": bool(configuration.encrypted_password),
+        }
+
+    def get(self, request):
+        configuration = EmailServiceConfiguration.objects.filter(is_active=True).first()
+        return Response(self._data(configuration))
+
+    def put(self, request):
+        serializer = self.Input(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        values = dict(serializer.validated_data)
+        password = values.pop("password", "")
+        configuration = EmailServiceConfiguration.objects.filter(is_active=True).first()
+        if configuration is None:
+            configuration = EmailServiceConfiguration(name="HBPL SMTP", is_active=True)
+        if not password and not configuration.encrypted_password:
+            return Response({"password": ["Enter the SMTP password or provider app password."]}, status=status.HTTP_400_BAD_REQUEST)
+        for field, value in values.items():
+            setattr(configuration, field, value)
+        if password:
+            configuration.set_smtp_password(password)
+        configuration.is_active = True
+        configuration.save()
+        return Response(self._data(configuration))
+
+    def post(self, request):
+        configuration = EmailServiceConfiguration.objects.filter(is_active=True).first()
+        if configuration is None:
+            return Response({"detail": "Save SMTP settings before testing the connection."}, status=status.HTTP_400_BAD_REQUEST)
+        connection = get_email_connection(configuration)
+        try:
+            connection.open()
+        except Exception as exc:
+            return Response({"detail": f"SMTP connection failed: {str(exc)[:300]}"}, status=status.HTTP_502_BAD_GATEWAY)
+        finally:
+            try:
+                connection.close()
+            except Exception:
+                pass
+        return Response({"detail": "SMTP connection successful."})
 
 
 class StaffSessionDetailView(generics.RetrieveUpdateDestroyAPIView):

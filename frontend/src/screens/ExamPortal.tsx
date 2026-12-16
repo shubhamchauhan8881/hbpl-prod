@@ -25,7 +25,12 @@ export default function ExamPortal() {
         <p className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#dfb75f]"><span className="h-px w-6 bg-[#dfb75f]" /> HBPL · Academic programmes</p>
         <div className="mt-5 flex flex-wrap items-end justify-between gap-6">
           <div><h1 className="max-w-3xl font-heading text-[38px] font-extrabold leading-[1.04] tracking-tight sm:text-[54px]">Examinations that<br/><span className="text-[#dfb75f]">open new doors.</span></h1><p className="mt-5 max-w-xl text-[13px] leading-6 text-white/60">Explore current HBPL examinations, review important dates and instructions, then apply through your student account.</p></div>
-          <Link href="/exams/dashboard" className="inline-flex items-center gap-3 rounded-xl border border-white/20 px-4 py-3 text-[11px] font-semibold text-white transition hover:border-[#dfb75f]/60 hover:bg-white/[.06]">Student dashboard <span aria-hidden="true">↗</span></Link>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/exams/results" className="inline-flex items-center gap-3 rounded-xl bg-[#dfb75f] px-4 py-3 text-[11px] font-bold text-[#172438] transition hover:bg-[#edca7a]">Check Your Result <span aria-hidden="true">→</span></Link>
+            <Link href="/exams/admit-card" className="inline-flex items-center gap-3 rounded-xl border border-[#dfb75f]/60 px-4 py-3 text-[11px] font-semibold text-[#f1d895] transition hover:bg-white/[.08]">Download Admit Card <span aria-hidden="true">→</span></Link>
+            <Link href="/exams/duty-application" className="inline-flex items-center gap-3 rounded-xl border border-[#dfb75f]/60 px-4 py-3 text-[11px] font-semibold text-[#f1d895] transition hover:bg-white/[.08]">Apply for HBPL 2027 Exam Duty <span aria-hidden="true">→</span></Link>
+            <Link href="/exams/dashboard" className="inline-flex items-center gap-3 rounded-xl border border-white/20 px-4 py-3 text-[11px] font-semibold text-white transition hover:border-[#dfb75f]/60 hover:bg-white/[.06]">Student dashboard <span aria-hidden="true">↗</span></Link>
+          </div>
         </div>
       </div>
     </section>

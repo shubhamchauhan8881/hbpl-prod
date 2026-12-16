@@ -1,5 +1,11 @@
 from django.urls import path
 
+from api.exam_duty import (
+    ExamDutyApplicationView,
+    StaffExamDutyApplicationsView,
+    StaffExamDutyCardsA4View,
+    StaffIssueExamDutyCardView,
+)
 from . import api
 from . import seating_api
 from . import question_papers
@@ -17,6 +23,10 @@ urlpatterns = [
     path("result-sessions/", api.PublicResultSessionListView.as_view(), name="public-result-sessions"),
     path("schools/", api.PublicSchoolListView.as_view(), name="public-exam-schools"),
     path("exams/", api.PublicExamListView.as_view(), name="public-exams"),
+    path("exam-duty-applications/", ExamDutyApplicationView.as_view(), name="exam-duty-application"),
+    path("staff/exam-duty-applications/", StaffExamDutyApplicationsView.as_view(), name="staff-exam-duty-applications"),
+    path("staff/exam-duty-applications/cards-a4/", StaffExamDutyCardsA4View.as_view(), name="staff-exam-duty-cards-a4"),
+    path("staff/exam-duty-applications/<int:pk>/issue/", StaffIssueExamDutyCardView.as_view(), name="staff-issue-exam-duty-card"),
     path("exams/<slug:slug>/", api.PublicExamDetailView.as_view(), name="public-exam-detail"),
     path("public/application-lookup/", api.PublicApplicationLookupView.as_view(), name="public-application-lookup"),
     path("public/application-documents/<str:document>/", api.PublicApplicationDocumentDownloadView.as_view(), name="public-application-document-download"),
@@ -46,6 +56,7 @@ urlpatterns = [
     path("applications/<int:pk>/documents/", api.MyApplicationDocumentView.as_view(), name="application-document"),
     path("staff/exam-sessions/", api.StaffSessionListCreateView.as_view(), name="staff-exam-sessions"),
     path("staff/email-test/", api.StaffEmailTestView.as_view(), name="staff-email-test"),
+    path("staff/email-settings/", api.StaffEmailSettingsView.as_view(), name="staff-email-settings"),
     path("staff/exam-sessions/<int:pk>/", api.StaffSessionDetailView.as_view(), name="staff-exam-session-detail"),
     path("staff/exams/", api.StaffExamListCreateView.as_view(), name="staff-exams"),
     path("staff/exams/<int:pk>/", api.StaffExamDetailView.as_view(), name="staff-exam-detail"),

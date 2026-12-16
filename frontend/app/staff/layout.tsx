@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { token } from "@/src/lib/staff-auth";
+import { clearToken, token } from "@/src/lib/staff-auth";
+import { API_BASE } from "@/src/lib/api-base";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "https://myhbpl.org";
+const API = API_BASE;
 interface NavItem { href: string; label: string; exact?: boolean }
 interface NavSection { section: string; items: NavItem[] }
 
@@ -28,6 +29,7 @@ const NAV: NavSection[] = [
       { href: "/staff/exams", label: "Exams" },
       { href: "/staff/question-papers", label: "Question Papers & OMR" },
       { href: "/staff/exam-centres", label: "Exam Centres" },
+      { href: "/staff/exam-duty", label: "Exam Duty Staff" },
       { href: "/staff/seating-plan", label: "Seating Plan" },
       { href: "/staff/applications", label: "Applications" },
       { href: "/staff/payments", label: "Payments" },
@@ -65,7 +67,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
     fetch(`${API}/api/admin/me/`, { headers: { Authorization: `Token ${t}` } })
       .then((r) => r.ok ? r.json() : Promise.reject())
       .then((d) => { setUser(d); setReady(true); })
-      .catch(() => { localStorage.removeItem("admin_token"); router.replace("/staff/login"); });
+      .catch(() => { clearToken(); router.replace("/staff/login"); });
   }, [isLogin]);
 
   if (!ready) {
@@ -79,7 +81,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   if (isLogin) return <>{children}</>;
 
   function logout() {
-    localStorage.removeItem("admin_token");
+    clearToken();
     router.push("/staff/login");
   }
 

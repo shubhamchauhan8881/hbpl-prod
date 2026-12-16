@@ -172,6 +172,47 @@ class VolunteerEnquiry(models.Model):
         return f"Volunteer enquiry from {self.full_name}"
 
 
+class ExamDutyApplication(models.Model):
+    DUTY_ROLES = [
+        ("invigilator", "Invigilator"),
+        ("centre_supervisor", "Centre supervisor"),
+        ("exam_support", "Examination support"),
+    ]
+    EMAIL_STATUS = [("pending", "Pending"), ("sent", "Sent"), ("failed", "Failed")]
+    STATUS = [("submitted", "Submitted"), ("issued", "ID card issued")]
+
+    exam = models.ForeignKey("exams.Exam", on_delete=models.PROTECT, related_name="duty_applications")
+    duty_id = models.CharField(max_length=32, unique=True, blank=True, null=True)
+    status = models.CharField(max_length=12, choices=STATUS, default="submitted")
+    full_name = models.CharField(max_length=200)
+    email = models.EmailField()
+    mobile = models.CharField(max_length=20)
+    institution = models.CharField(max_length=200)
+    designation = models.CharField(max_length=120)
+    qualification = models.CharField(max_length=160)
+    experience_years = models.PositiveSmallIntegerField(default=0)
+    district = models.CharField(max_length=120)
+    state = models.CharField(max_length=120)
+    duty_role = models.CharField(max_length=30, choices=DUTY_ROLES)
+    assigned_centre = models.ForeignKey("exams.ExamCentre", null=True, blank=True, on_delete=models.SET_NULL, related_name="duty_staff")
+    assigned_school_name = models.CharField(max_length=300, blank=True)
+    room_number = models.CharField(max_length=80, blank=True)
+    assigned_centre_address = models.TextField(blank=True)
+    issued_at = models.DateTimeField(null=True, blank=True)
+    photo = models.ImageField(upload_to="exam-duty/photos/%Y/%m/", storage=private_volunteer_storage)
+    signature = models.ImageField(upload_to="exam-duty/signatures/%Y/%m/", storage=private_volunteer_storage)
+    id_card = models.FileField(upload_to="exam-duty/id-cards/%Y/%m/", storage=private_volunteer_storage, blank=True)
+    email_status = models.CharField(max_length=12, choices=EMAIL_STATUS, default="pending")
+    email_error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.duty_id or 'Exam duty applicant'} - {self.full_name}"
+
+
 class VolunteerApplication(models.Model):
     STATUS = [("submitted", "Submitted"), ("correction_requested", "Correction requested"), ("approved", "Approved"), ("rejected", "Rejected")]
     applicant = models.OneToOneField(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="volunteer_application")

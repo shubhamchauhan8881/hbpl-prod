@@ -4,8 +4,9 @@ import { useEffect, useState, useRef } from "react";
 import { token } from "@/src/lib/staff-auth";
 import { mediaUrl } from "@/src/lib/api";
 import StaffSamplePapers from "@/src/components/StaffSamplePapers";
+import { API_BASE } from "@/src/lib/api-base";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "https://myhbpl.org";
+const API = API_BASE;
 
 type Tab = "papers" | "faqs";
 

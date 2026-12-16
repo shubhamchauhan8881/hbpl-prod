@@ -3,8 +3,10 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { API_BASE } from "@/src/lib/api-base";
+import { clearToken, saveToken, token } from "@/src/lib/staff-auth";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "https://myhbpl.org";
+const API = API_BASE;
 
 export default function StaffLoginPage() {
   const router = useRouter();
@@ -15,11 +17,11 @@ export default function StaffLoginPage() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
-    setIsLoggedIn(!!localStorage.getItem("admin_token"));
+    setIsLoggedIn(!!token());
   }, []);
 
   function handleLogout() {
-    localStorage.removeItem("admin_token");
+    clearToken();
     setIsLoggedIn(false);
   }
 
@@ -35,7 +37,7 @@ export default function StaffLoginPage() {
       });
       if (!res.ok) throw new Error("Invalid credentials");
       const data = await res.json();
-      localStorage.setItem("admin_token", data.token);
+      saveToken(data.token);
       router.push("/staff");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Login failed");

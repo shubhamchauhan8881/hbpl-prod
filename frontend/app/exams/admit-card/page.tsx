@@ -55,7 +55,7 @@ export default function AdmitCardPage() {
             Download Admit Card
           </h1>
           <p className="text-text-body text-[15px] max-w-xl leading-[1.7]">
-            Enter your enrollment number and date of birth to download your hall ticket.
+            Enter your application number and date of birth to download your hall ticket after it has been published.
           </p>
         </div>
       </section>
@@ -75,7 +75,7 @@ export default function AdmitCardPage() {
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1.5">
               <label className="text-[13px] font-semibold text-text-primary">
-                Enrollment / roll number <span className="text-accent">*</span>
+                Application number <span className="text-accent">*</span>
               </label>
               <input
                 type="text"

@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ApiRequestError, fetchStudentProfile, StudentAccount } from "@/src/lib/exams-api";
+import { clearToken, token } from "@/src/lib/staff-auth";
+import { API_BASE } from "@/src/lib/api-base";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "https://myhbpl.org";
+const API = API_BASE;
 
 type AccountMenuState = {
   student: StudentAccount | null;
@@ -21,7 +23,7 @@ export function NavProfileMenu() {
   useEffect(() => {
     let active = true;
     const studentToken = localStorage.getItem("student_token");
-    const adminToken = localStorage.getItem("admin_token");
+    const adminToken = token();
 
     Promise.all([
       studentToken
@@ -36,7 +38,7 @@ export function NavProfileMenu() {
     ]).then(([studentResult, staffResult]) => {
       if (!active) return;
       if (studentResult.unauthorized) localStorage.removeItem("student_token");
-      if (staffResult.unauthorized) localStorage.removeItem("admin_token");
+      if (staffResult.unauthorized) clearToken();
       if (staffResult.staff && adminToken && !studentResult.student && (!studentToken || studentResult.unauthorized)) {
         // Both portals use the same DRF user/token; let staff use their student profile too.
         localStorage.setItem("student_token", adminToken);
@@ -72,7 +74,7 @@ export function NavProfileMenu() {
 
   function logout() {
     localStorage.removeItem("student_token");
-    localStorage.removeItem("admin_token");
+    clearToken();
     setAccount({ student: null, staff: null });
     if (menuRef.current) menuRef.current.open = false;
   }

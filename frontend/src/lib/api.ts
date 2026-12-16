@@ -3,8 +3,9 @@
  * Base URL is controlled by NEXT_PUBLIC_API_URL (.env.local).
  */
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "https://myhbpl.org";
+import { API_BASE } from "@/src/lib/api-base";
+
+const API_URL = API_BASE;
 
 /**
  * Converts a relative /media/... path from Django into a full URL.

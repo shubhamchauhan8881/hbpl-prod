@@ -1,4 +1,6 @@
-const API = process.env.NEXT_PUBLIC_API_URL ?? "https://myhbpl.org";
+import { API_BASE } from "@/src/lib/api-base";
+
+const API = API_BASE;
 
 export interface ExaminationSession {
   id: number;
@@ -460,6 +462,26 @@ export async function sendStaffEmailTest(adminToken: string, email: string): Pro
   });
 }
 
+export interface StaffEmailSettings {
+  configured: boolean; host: string; port: number; username: string; from_email: string;
+  from_name: string; use_tls: boolean; use_ssl: boolean; has_password: boolean;
+}
+
+export function fetchStaffEmailSettings(adminToken: string): Promise<StaffEmailSettings> {
+  return request(adminToken, "/api/v1/staff/email-settings/");
+}
+
+export function saveStaffEmailSettings(adminToken: string, data: {
+  host: string; port: number; username: string; password?: string; from_email: string;
+  from_name: string; use_tls: boolean; use_ssl: boolean;
+}): Promise<StaffEmailSettings> {
+  return request(adminToken, "/api/v1/staff/email-settings/", { method: "PUT", body: JSON.stringify(data) });
+}
+
+export function testStaffSMTPConnection(adminToken: string): Promise<{ detail: string }> {
+  return request(adminToken, "/api/v1/staff/email-settings/", { method: "POST" });
+}
+
 export async function createStaffSession(adminToken: string, data: Partial<ExaminationSession>): Promise<ExaminationSession> {
   return request<ExaminationSession>(adminToken, "/api/v1/staff/exam-sessions/", { method: "POST", body: JSON.stringify(data) });
 }
@@ -576,6 +598,76 @@ export async function fetchPublicExams(): Promise<ManagedExam[]> {
   const data = await response.json();
   if (!response.ok) throw new Error("Unable to load examinations");
   return listPayload<ManagedExam>(data as ManagedExam[] | { results?: ManagedExam[] }).map(normalizeManagedExam);
+}
+
+export interface ExamDutyApplicationResponse {
+  application_id: number;
+  detail: string;
+}
+
+export async function submitExamDutyApplication(formData: FormData): Promise<ExamDutyApplicationResponse> {
+  try {
+    return await publicRequest<ExamDutyApplicationResponse>("/api/v1/exam-duty-applications/", {
+      method: "POST",
+      body: formData,
+    });
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 404) {
+      throw new Error("The exam-duty service is not available on this server yet. Please try again later or contact HBPL.");
+    }
+    throw error;
+  }
+}
+
+export interface StaffExamDutyApplication {
+  id: number;
+  full_name: string;
+  email: string;
+  mobile: string;
+  institution: string;
+  designation: string;
+  qualification: string;
+  experience_years: number;
+  district: string;
+  state: string;
+  duty_role: string;
+  duty_role_label: string;
+  exam: { id: number; name: string };
+  duty_id: string | null;
+  status: "submitted" | "issued";
+  assigned_centre_id: number | null;
+  assigned_school_name: string;
+  room_number: string;
+  assigned_centre_address: string;
+  email_status: "pending" | "sent" | "failed";
+  email_error: string;
+  created_at: string;
+  issued_at: string | null;
+}
+
+export async function fetchStaffExamDutyApplications(adminToken: string, examId: number): Promise<StaffExamDutyApplication[]> {
+  return request<StaffExamDutyApplication[]>(adminToken, `/api/v1/staff/exam-duty-applications/?exam_id=${examId}`);
+}
+
+export async function issueStaffExamDutyCard(
+  adminToken: string,
+  applicationId: number,
+  assignment: { centre_id: number; room_number: string; centre_address: string },
+): Promise<StaffExamDutyApplication> {
+  return request<StaffExamDutyApplication>(adminToken, `/api/v1/staff/exam-duty-applications/${applicationId}/issue/`, {
+    method: "POST", body: JSON.stringify(assignment),
+  });
+}
+
+export async function downloadStaffExamDutyCardsA4(adminToken: string, examId: number): Promise<Blob> {
+  const response = await fetch(`${API}/api/v1/staff/exam-duty-applications/cards-a4/?exam_id=${examId}`, {
+    headers: authHeaders(adminToken), cache: "no-store",
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(apiErrorMessage(body, response.status));
+  }
+  return response.blob();
 }
 
 export async function fetchPublicExam(slug: string): Promise<ManagedExam> {

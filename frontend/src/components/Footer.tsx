@@ -6,6 +6,7 @@ const mainLinks = [
   { label: "About", href: "/about" },
   { label: "Events", href: "/events" },
   { label: "Management", href: "/management" },
+  { label: "Results", href: "/exams/results" },
 ];
 
 const programmes = [

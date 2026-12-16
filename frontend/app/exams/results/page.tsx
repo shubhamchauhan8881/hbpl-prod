@@ -43,10 +43,10 @@ export default function ExamResultsPage() {
     setLoading(true);
     try {
       const data = await lookupExamResult({ roll_number: rollNumber.trim().toUpperCase(), date_of_birth: dob, ...(sessionId ? { session_id: sessionId === "legacy" ? "legacy" : Number(sessionId) } : {}) });
-      if (data.source === "application" && examId && data.exam_id !== Number(examId)) throw new Error("That application number belongs to a different examination.");
+      if (data.source === "application" && examId && data.exam_id !== Number(examId)) throw new Error("That roll number belongs to a different examination.");
       setResult(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No record found. Check your application number and date of birth.");
+      setError(err instanceof Error ? err.message : "No record found. Check your roll number and date of birth.");
     } finally {
       setLoading(false);
     }
@@ -86,7 +86,7 @@ export default function ExamResultsPage() {
             Exam Results
           </h1>
           <p className="text-text-body text-[15px] max-w-xl leading-[1.7]">
-            Choose your examination session and exam, then enter the application number and date of birth.
+            Choose your examination session and exam, then enter the roll number and date of birth.
           </p>
         </div>
       </section>
@@ -112,13 +112,13 @@ export default function ExamResultsPage() {
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-[13px] font-semibold text-text-primary">
-                Application Number <span className="text-accent">*</span>
+                Roll Number <span className="text-accent">*</span>
               </label>
               <input
                 type="text"
                 value={rollNumber}
                 onChange={(e) => setRollNumber(e.target.value)}
-                placeholder="Your application number for this exam"
+                placeholder="Your roll number for this exam"
                 required
                 className="w-full bg-page border border-border rounded-xl px-4 py-3 text-text-primary text-[14px] placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors uppercase"
               />
