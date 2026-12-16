@@ -222,6 +222,7 @@ class ExamQuestionPaper(models.Model):
     marks_per_question = models.DecimalField(max_digits=6, decimal_places=2, default=2)
     negative_marking = models.DecimalField(max_digits=6, decimal_places=2, default=0)
     questions = models.JSONField(default=list, blank=True)
+    pdf_cache = models.JSONField(default=dict, blank=True, editable=False)
     created_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="created_question_papers")
     finalized_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="finalized_question_papers")
     finalized_at = models.DateTimeField(null=True, blank=True)

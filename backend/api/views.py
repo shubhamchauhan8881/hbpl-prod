@@ -569,7 +569,7 @@ class ExamResultLookupView(APIView):
         if result is None or result.total_marks is None or result.obtained_marks is None:
             return Response(no_match, status=status.HTTP_404_NOT_FOUND)
         return Response({
-            "source": "application", "full_name": application.full_name,
+            "source": "application", "exam_id": application.exam_id, "examination_name": application.exam.name, "full_name": application.full_name,
             "roll_number": application.application_number, "date_of_birth": application.date_of_birth,
             "school_name": application.school_name, "class_name": application.class_name,
             "result_status": "published", "publish_admit_card": application.admit_card_published,

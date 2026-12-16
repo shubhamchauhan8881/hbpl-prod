@@ -43,12 +43,9 @@ class TopperSerializer(serializers.ModelSerializer):
         return file
 
     def validate(self, attrs):
-        year = attrs.get("competition_year", getattr(self.instance, "competition_year", 2026))
         rank = attrs.get("rank", getattr(self.instance, "rank", None))
         if rank is not None and not 1 <= rank <= 10:
             raise serializers.ValidationError({"rank": "Rank must be between 1 and 10."})
-        if HomepageTopper.objects.filter(competition_year=year, rank=rank).exclude(pk=getattr(self.instance, "pk", None)).exists():
-            raise serializers.ValidationError({"rank": "This rank is already used for this competition year."})
         if self.instance and self.instance.status == "published" and attrs.get("photo_permission_confirmed") is False:
             raise serializers.ValidationError({"photo_permission_confirmed": "Unpublish before removing photo permission confirmation."})
         return attrs

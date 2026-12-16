@@ -103,6 +103,8 @@ export interface ExamResultLookupData {
 
 export interface ExamResult {
   source?: "application";
+  exam_id?: number;
+  examination_name?: string;
   full_name: string;
   roll_number: string;
   date_of_birth: string;

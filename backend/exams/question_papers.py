@@ -1,9 +1,9 @@
 """Staff-only question paper editing, Excel import, and paired PDF exports."""
 import html
+import hashlib
 import io
 import json
 import zipfile
-from itertools import groupby
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -127,6 +127,41 @@ def render_pdf(paper, kind):
     return HTML(string=pdf_html(paper, title)).write_pdf()
 
 
+def _pdf_cache_key(paper, kind):
+    content = {
+        "kind": kind, "exam": paper.exam.name, "slug": paper.exam.slug,
+        "class": paper.class_name, "version": paper.version, "status": paper.status,
+        "code": paper.paper_code, "duration": paper.duration_minutes,
+        "instructions": paper.instructions, "sections": paper.sections,
+        "marks": str(paper.marks_per_question), "negative": str(paper.negative_marking),
+        "questions": paper.questions,
+    }
+    encoded = json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def cached_pdf(paper, kind):
+    key = _pdf_cache_key(paper, kind)
+    cache = paper.pdf_cache if isinstance(paper.pdf_cache, dict) else {}
+    entry = cache.get(kind)
+    if isinstance(entry, dict) and entry.get("key") == key and isinstance(entry.get("data"), str):
+        try:
+            return bytes.fromhex(entry["data"])
+        except ValueError:
+            pass
+
+    data = render_pdf(paper, kind)
+    # Avoid growing one database row without bound; PDFs can always be rebuilt.
+    max_cache_bytes = 12 * 1024 * 1024
+    if len(data) <= max_cache_bytes:
+        cache[kind] = {"key": key, "data": data.hex()}
+    else:
+        cache.pop(kind, None)
+    paper.pdf_cache = cache
+    paper.save(update_fields=["pdf_cache"])
+    return data
+
+
 class StaffPapers(APIView):
     authentication_classes = [TokenAuthentication]
     permission_classes = [IsAdminUser]
@@ -241,14 +276,19 @@ class StaffPaperPDF(APIView):
         if kind not in ("paper", "omr", "key"):
             return Response({"detail": "Unknown PDF type."}, status=404)
         paper = get_object_or_404(ExamQuestionPaper.objects.select_related("exam"), pk=pk)
+        preview = request.query_params.get("preview")
+        if kind == "key" and paper.status != "finalized":
+            return Response({"detail": "Finalize the paper before downloading its confidential answer key."}, status=403)
         try:
-            data = render_pdf(paper, kind)
+            data = render_pdf(paper, kind) if preview else cached_pdf(paper, kind)
         except ValueError as error:
             return Response({"detail": str(error)}, status=400)
         filename = f"HBPL_{paper.exam.slug}_class-{paper.class_name}_v{paper.version}_{kind}.pdf"
         response = HttpResponse(data, content_type="application/pdf")
-        response["Content-Disposition"] = f'inline; filename="{filename}"' if request.query_params.get("preview") else f'attachment; filename="{filename}"'
+        response["Content-Disposition"] = f'inline; filename="{filename}"' if preview else f'attachment; filename="{filename}"'
         response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store" if preview or paper.status == "draft" else "private, max-age=3600"
+        response["X-PDF-Cache"] = "preview" if preview else "generated"
         return response
 
 
@@ -270,7 +310,7 @@ class StaffPaperZIP(APIView):
                 if not paper:
                     skipped.append(f"Class {class_name}: no finalized paper"); continue
                 try:
-                    pair = {kind: render_pdf(paper, kind) for kind in ("paper", "omr")}
+                    pair = {kind: cached_pdf(paper, kind) for kind in ("paper", "omr")}
                     for kind, data in pair.items():
                         archive.writestr(f"Class_{class_name}/HBPL_{exam.slug}_class-{class_name}_v{paper.version}_{kind}.pdf", data)
                     included.append(class_name)

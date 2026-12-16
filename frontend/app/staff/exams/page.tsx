@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { token } from "../layout";
 import ExamDescriptionEditor from "@/src/components/ExamDescriptionEditor";
 import {
@@ -37,13 +38,16 @@ function toInputDate(value: string | null): string {
   return value ? value.slice(0, 16) : "";
 }
 
-export default function StaffExamsPage() {
+export type StaffExamPageMode = "list" | "create" | "edit";
+
+export default function StaffExamsPage({ mode = "list", examId }: { mode?: StaffExamPageMode; examId?: number }) {
+  const router = useRouter();
   const [sessions, setSessions] = useState<ExaminationSession[]>([]);
   const [exams, setExams] = useState<ManagedExam[]>([]);
   const [centres, setCentres] = useState<ExamCentre[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState<number | "all">("all");
+  const [search, setSearch] = useState("");
   const [editingExam, setEditingExam] = useState<ManagedExam | null>(null);
-  const [descriptionEditorKey, setDescriptionEditorKey] = useState(0);
   const [examForm, setExamForm] = useState<ExamFormData>(emptyExam);
   const [sessionName, setSessionName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -79,15 +83,31 @@ export default function StaffExamsPage() {
         setExams(nextExams);
         setCentres(nextCentres);
         setError("");
-        if (nextSessions.length) setExamForm((current) => current.session_id ? current : ({ ...current, session_id: nextSessions[0].id }));
+        const targetExam = mode === "edit" ? nextExams.find((exam) => exam.id === examId) : undefined;
+        if (targetExam) {
+          setEditingExam(targetExam);
+          setExamForm({
+            session_id: targetExam.session?.id ?? 0, code: targetExam.code ?? "", name: targetExam.name,
+            short_name: targetExam.short_name, slug: targetExam.slug, status: targetExam.status,
+            subtitle: targetExam.subtitle, application_prefix: targetExam.application_prefix,
+            allowed_classes: targetExam.allowed_classes, is_published: targetExam.is_published,
+            ranking_scope: targetExam.ranking_scope ?? "", fee: targetExam.fee,
+            max_registrations: targetExam.max_registrations?.toString() ?? "", exam_date: targetExam.exam_date ?? "",
+            result_date: targetExam.result_date ?? "", description: targetExam.description,
+            centre_ids: targetExam.centre_ids ?? [], registration_start: toInputDate(targetExam.registration_start),
+            registration_end: toInputDate(targetExam.registration_end), admit_card_template: null, certificate_template: null,
+          });
+        } else if (nextSessions.length) setExamForm((current) => current.session_id ? current : ({ ...current, session_id: nextSessions[0].id }));
+        if (mode === "edit" && !targetExam) setError("The selected exam could not be found.");
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Unable to load examinations."))
       .finally(() => setLoading(false));
-  }, [adminToken]);
+  }, [adminToken, mode, examId]);
 
   const visibleExams = useMemo(
-    () => selectedSessionId === "all" ? exams : exams.filter((exam) => exam.session?.id === selectedSessionId),
-    [exams, selectedSessionId],
+    () => (selectedSessionId === "all" ? exams : exams.filter((exam) => exam.session?.id === selectedSessionId))
+      .filter((exam) => `${exam.name} ${exam.code} ${exam.session?.name ?? ""}`.toLowerCase().includes(search.toLowerCase())),
+    [exams, selectedSessionId, search],
   );
   const eligibleClassOptions = [...new Set([...classOptions, ...examForm.allowed_classes])]
     .sort((a, b) => Number(a) - Number(b));
@@ -112,32 +132,6 @@ export default function StaffExamsPage() {
         ? current.allowed_classes.filter((value) => value !== className)
         : [...current.allowed_classes, className].sort((a, b) => Number(a) - Number(b)),
     }));
-  }
-
-  function beginCreate() {
-    closeTemplatePreview();
-    setEditingExam(null);
-    setDescriptionEditorKey((key) => key + 1);
-    setExamForm({ ...emptyExam, session_id: sessions[0]?.id ?? 0 });
-    setMessage("");
-  }
-
-  function beginEdit(exam: ManagedExam) {
-    closeTemplatePreview();
-    setEditingExam(exam);
-    setDescriptionEditorKey((key) => key + 1);
-    setExamForm({
-      session_id: exam.session?.id ?? 0, code: exam.code ?? "", name: exam.name, short_name: exam.short_name,
-      slug: exam.slug, status: exam.status,
-      subtitle: exam.subtitle, application_prefix: exam.application_prefix, allowed_classes: exam.allowed_classes,
-      is_published: exam.is_published, ranking_scope: exam.ranking_scope ?? "", fee: exam.fee, max_registrations: exam.max_registrations?.toString() ?? "",
-      exam_date: exam.exam_date ?? "", result_date: exam.result_date ?? "",
-      description: exam.description,
-      centre_ids: exam.centre_ids ?? [],
-      registration_start: toInputDate(exam.registration_start), registration_end: toInputDate(exam.registration_end),
-      admit_card_template: null, certificate_template: null,
-    });
-    setMessage("");
   }
 
   function closeTemplatePreview() {
@@ -204,7 +198,7 @@ export default function StaffExamsPage() {
     try {
       if (editingExam) await updateStaffExam(adminToken, editingExam.id, examForm);
       else await createStaffExam(adminToken, examForm);
-      setMessage(editingExam ? "Exam updated." : "Exam created."); beginCreate(); await load();
+      setMessage(editingExam ? "Exam updated." : "Exam created."); await load(); router.push("/staff/exams");
     } catch (err) { setError(err instanceof Error ? err.message : "Unable to save exam."); }
     finally { setSaving(false); }
   }
@@ -212,20 +206,25 @@ export default function StaffExamsPage() {
   async function removeExam(exam: ManagedExam) {
     if (!window.confirm(`Delete “${exam.name}”?`)) return;
     setSaving(true); setError("");
-    try { await deleteStaffExam(adminToken, exam.id); setMessage("Exam deleted."); if (editingExam?.id === exam.id) beginCreate(); await load(); }
+    try { await deleteStaffExam(adminToken, exam.id); setMessage("Exam deleted."); await load(); }
     catch (err) { setError(err instanceof Error ? err.message : "Unable to delete exam."); }
     finally { setSaving(false); }
   }
 
   return (
     <div className="max-w-7xl mx-auto">
-      <div className="flex items-start justify-between gap-4 mb-8">
-        <div><h1 className="font-heading font-extrabold text-[26px] text-primary">Examinations</h1><p className="text-text-muted text-[13px] mt-1">Create sessions, configure exams, and publish registration windows.</p></div>
-        <button onClick={beginCreate} className="bg-primary text-white px-4 py-2.5 rounded-xl text-[13px] font-semibold">+ New exam</button>
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <Link href="/staff/exams" className="text-xs font-semibold text-[#8c5b10] hover:underline">← Examinations</Link>
+          <h1 className="mt-2 font-heading text-[26px] font-extrabold text-primary">{mode === "list" ? "Examinations" : mode === "edit" ? (editingExam ? `Edit ${editingExam.name}` : "Edit examination") : "Create examination"}</h1>
+          <p className="mt-1 text-[13px] text-text-muted">{mode === "list" ? "Choose an examination to manage, or create one for a session." : mode === "edit" ? "Update this exam’s settings, schedule, centres and publication details." : "Set up a new examination within its own session."}</p>
+        </div>
+        {mode === "list" && <Link href="/staff/exams/new" className="rounded-xl bg-primary px-4 py-2.5 text-[13px] font-semibold text-white">+ Create examination</Link>}
       </div>
       {(message || error) && <div className={`mb-5 rounded-xl px-4 py-3 text-[13px] ${error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{error || message}</div>}
 
-      <div className="grid grid-cols-1 xl:grid-cols-[280px_1fr] gap-6">
+      <div className={`grid grid-cols-1 gap-6 ${mode === "list" ? "xl:grid-cols-[280px_1fr]" : ""}`}>
+        {mode === "list" && <>
         <section className="bg-white border border-slate-200 rounded-2xl p-5 h-fit">
           <h2 className="font-heading font-bold text-[16px] text-slate-900">Sessions</h2>
           <form onSubmit={saveSession} className="mt-4 space-y-2">
@@ -242,10 +241,12 @@ export default function StaffExamsPage() {
             </div>)}
           </div>
         </section>
+        </>}
 
         <div className="space-y-6">
+          {mode !== "list" && <>
           <section className="bg-white border border-slate-200 rounded-2xl p-5">
-            <div className="mb-5 flex items-center justify-between gap-3 border-b border-[#ecece7] pb-4"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#a36d17]">Exam setup</p><h2 className="mt-1 font-heading text-[19px] font-extrabold text-[#172438]">{editingExam ? "Edit examination" : "Create examination"}</h2><p className="mt-1 text-[11px] text-[#778293]">Internal exam settings and public registration details.</p></div>{editingExam && <button type="button" onClick={beginCreate} className="rounded-lg border border-[#d9dcd9] px-3 py-2 text-[10px] font-semibold text-[#586679]">Cancel edit</button>}</div>
+            <div className="mb-5 flex items-center justify-between gap-3 border-b border-[#ecece7] pb-4"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#a36d17]">{mode === "edit" ? "Examination settings" : "New examination"}</p><h2 className="mt-1 font-heading text-[19px] font-extrabold text-[#172438]">{mode === "edit" ? "Edit examination details" : "Examination details"}</h2><p className="mt-1 text-[11px] text-[#778293]">Internal exam settings and public registration details.</p></div><Link href="/staff/exams" className="rounded-lg border border-[#d9dcd9] px-3 py-2 text-[10px] font-semibold text-[#586679]">Cancel</Link></div>
             <form onSubmit={saveExam} className="space-y-6">
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2 flex items-baseline gap-2 border-b border-[#f0f0ec] pb-2"><span className="text-[10px] font-bold text-[#b28a43]">01</span><h3 className="text-[12px] font-bold text-[#344258]">Identity & session</h3><span className="text-[10px] text-[#8a94a1]">The session is the academic year.</span></div>
@@ -278,7 +279,7 @@ export default function StaffExamsPage() {
 
               <section className="space-y-4">
                 <div className="flex items-baseline gap-2 border-b border-[#f0f0ec] pb-2"><span className="text-[10px] font-bold text-[#b28a43]">04</span><h3 className="text-[12px] font-bold text-[#344258]">Student-facing details</h3><span className="text-[10px] text-[#8a94a1]">Write requirements, instructions, and syllabus together in the editor.</span></div>
-                <ExamDescriptionEditor key={descriptionEditorKey} title="Exam description & information" value={examForm.description} onChange={(value) => setField("description", value)} />
+                <ExamDescriptionEditor title="Exam description & information" value={examForm.description} onChange={(value) => setField("description", value)} />
               </section>
 
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -301,14 +302,16 @@ export default function StaffExamsPage() {
                 </div>
                 <label className="flex items-center gap-3 rounded-xl bg-[#f5f4ef] p-4 text-[11px] font-semibold text-[#344258] sm:col-span-2"><input type="checkbox" checked={examForm.is_published} onChange={(e) => setField("is_published", e.target.checked)} className="h-4 w-4 accent-[#a36d17]"/><span><span className="block">Publish this exam</span><span className="mt-0.5 block font-normal text-[#778293]">When published, it becomes visible to eligible students in the selected session.</span></span></label>
               </section>
-              <div className="sticky bottom-0 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#ecece7] bg-white/95 px-5 py-4 backdrop-blur sm:-mx-6 sm:px-6"><p className="text-[10px] text-[#778293]">Exam codes and slugs are generated from the name.</p><button disabled={saving || loading || !sessions.length} className="rounded-xl bg-[#172438] px-5 py-3 text-[11px] font-bold text-white transition hover:bg-[#253954] disabled:opacity-50">{saving ? "Saving…" : editingExam ? "Save examination" : "Create examination"}</button></div>
+              <div className="sticky bottom-0 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#ecece7] bg-white/95 px-5 py-4 backdrop-blur sm:-mx-6 sm:px-6"><p className="text-[10px] text-[#778293]">Exam codes and slugs are generated from the name.</p><button disabled={saving || loading || !sessions.length || (mode === "edit" && !editingExam)} className="rounded-xl bg-[#172438] px-5 py-3 text-[11px] font-bold text-white transition hover:bg-[#253954] disabled:opacity-50">{saving ? "Saving…" : mode === "edit" ? "Save changes" : "Create examination"}</button></div>
             </form>
           </section>
 
-          <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          </>}
+          {mode === "list" && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between"><h2 className="font-heading font-bold text-[16px] text-slate-900">Examination list</h2><span className="text-[12px] text-slate-400">{visibleExams.length} exams</span></div>
-            {loading ? <div className="p-8 text-center text-[13px] text-slate-400">Loading…</div> : visibleExams.length === 0 ? <div className="p-8 text-center text-[13px] text-slate-400">No exams yet. Create the first one above.</div> : <div className="divide-y divide-slate-100">{visibleExams.map((exam) => <div key={exam.id} className="px-5 py-4 flex items-center justify-between gap-4"><div className="min-w-0"><div className="flex items-center gap-2"><p className="font-semibold text-[13px] text-slate-900 truncate">{exam.name}</p><span className={`text-[10px] rounded-full px-2 py-0.5 ${exam.is_published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{exam.is_published ? "Published" : "Draft"}</span></div><p className="text-[11px] text-slate-400 mt-1">{exam.session?.name ?? "No session"} · {exam.status} · {exam.application_count} applications</p></div><div className="flex items-center gap-2 shrink-0"><Link href={`/staff/exams/prizes?exam=${exam.id}`} className="text-[12px] font-semibold text-[#8c5b10] px-2 py-1">Prizes &amp; Recognition</Link><button onClick={() => beginEdit(exam)} className="text-[12px] text-blue-600 px-2 py-1">Edit</button><button onClick={() => void removeExam(exam)} className="text-[12px] text-red-500 px-2 py-1">Delete</button></div></div>)}</div>}
-          </section>
+            <div className="border-b border-slate-100 p-4"><label className="sr-only" htmlFor="exam-search">Search examinations</label><input id="exam-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by exam name, code or session" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-[#a36d17] focus:ring-2 focus:ring-[#a36d17]/15" /></div>
+            {loading ? <div className="p-8 text-center text-[13px] text-slate-400">Loading examinations…</div> : visibleExams.length === 0 ? <div className="p-8 text-center text-[13px] text-slate-500">{search ? "No examinations match this search." : "No examinations in this session yet."}<div className="mt-3"><Link href="/staff/exams/new" className="text-sm font-semibold text-[#8c5b10]">Create an examination →</Link></div></div> : <div className="divide-y divide-slate-100">{visibleExams.map((exam) => <div key={exam.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition hover:bg-slate-50"><div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate text-[13px] font-semibold text-slate-900">{exam.name}</p><span className={`rounded-full px-2 py-0.5 text-[10px] ${exam.is_published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{exam.is_published ? "Published" : "Draft"}</span></div><p className="mt-1 text-[11px] text-slate-500">{exam.session?.name ?? "No session"} · {exam.status.replaceAll("_", " ")} · {exam.application_count} applications</p><p className="mt-1 text-[10px] text-slate-400">{exam.code || "Exam code pending"}{exam.exam_date ? ` · ${exam.exam_date}` : ""}</p></div><div className="flex shrink-0 items-center gap-3"><Link href={`/staff/exams/prizes?exam=${exam.id}`} className="text-[12px] font-semibold text-[#8c5b10]">Prizes</Link><Link href={`/staff/exams/${exam.id}/edit`} className="rounded-lg border border-slate-200 px-3 py-2 text-[12px] font-semibold text-slate-700 hover:border-[#a36d17] hover:text-[#8c5b10]">Select &amp; edit →</Link><button onClick={() => void removeExam(exam)} className="text-[12px] text-red-500 hover:text-red-700">Delete</button></div></div>)}</div>}
+          </section>}
         </div>
       </div>
       {templatePreview && <div className="fixed inset-0 z-50 grid place-items-center bg-[#101a29]/75 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeTemplatePreview(); }}>

@@ -157,6 +157,21 @@ class Volunteer(models.Model):
         return self.name
 
 
+class VolunteerEnquiry(models.Model):
+    """Simple public request from someone interested in joining HBPL."""
+    full_name = models.CharField(max_length=200)
+    email = models.EmailField()
+    mobile = models.CharField(max_length=20, blank=True)
+    message = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Volunteer enquiry from {self.full_name}"
+
+
 class VolunteerApplication(models.Model):
     STATUS = [("submitted", "Submitted"), ("correction_requested", "Correction requested"), ("approved", "Approved"), ("rejected", "Rejected")]
     applicant = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="volunteer_application")
@@ -922,7 +937,7 @@ class HomepageTopper(models.Model):
 
     class Meta:
         ordering = ["competition_year", "rank"]
-        constraints = [models.UniqueConstraint(fields=["competition_year", "rank"], name="unique_homepage_topper_year_rank"), models.CheckConstraint(condition=models.Q(rank__gte=1, rank__lte=10), name="homepage_topper_rank_1_10")]
+        constraints = [models.CheckConstraint(condition=models.Q(rank__gte=1, rank__lte=10), name="homepage_topper_rank_1_10")]
 
 
 class HomepageVideo(models.Model):

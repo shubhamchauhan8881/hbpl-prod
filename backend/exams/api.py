@@ -58,6 +58,7 @@ from .models import (
     ExamCentre,
     ExamGrievance,
     ExamResult,
+    ExamSeatingPlan,
     ExamPrize,
     ExamSamplePaper,
     ExaminationSession,
@@ -978,18 +979,34 @@ def _render_and_store_admit_card(application, force=False):
     try:
         documents = {document.document_type: document.file for document in application.documents.all() if document.file}
         centre = application.centre
+        published_plan = ExamSeatingPlan.objects.filter(
+            exam=application.exam, centre=centre, status="published",
+        ).first() if centre else None
+        assignment = next(
+            (row for row in published_plan.assignments if row.get("application_id") == application.pk),
+            None,
+        ) if published_plan else None
+        room = published_plan.rooms[assignment["room"]] if assignment else {}
+        desk = room.get("desks", [])[assignment["desk"]] if assignment else {}
+        registration = SimpleNamespace(
+            full_name=application.full_name, date_of_birth=application.date_of_birth,
+            roll_number=application.application_number or f"APP-{application.pk}", class_name=application.class_name,
+            school_name=application.school_name, examination_center=centre.name if centre else "", center_address="",
+            centre=centre, seat_assignment={
+                "room": room.get("label", ""), "desk": desk.get("label", ""), "seat": assignment.get("seat", ""),
+            } if assignment else {},
+            student_photo=documents.get(ApplicationDocument.DocumentType.PHOTO) or application.student.photo,
+            student_signature=documents.get(ApplicationDocument.DocumentType.SIGNATURE) or application.student.signature,
+        )
         centre_address = ", ".join(filter(None, [
             getattr(centre, "address", ""), getattr(centre, "city", ""), getattr(centre, "district", ""),
             getattr(centre, "state", ""), getattr(centre, "postal_code", ""),
         ]))
+        registration.center_address = centre_address
         pdf = generate_admit_card(
-            SimpleNamespace(
-                full_name=application.full_name, date_of_birth=application.date_of_birth,
-                roll_number=application.application_number or f"APP-{application.pk}", class_name=application.class_name,
-                school_name=application.school_name, examination_center=centre.name if centre else "", center_address=centre_address,
-                student_photo=documents.get(ApplicationDocument.DocumentType.PHOTO) or application.student.photo,
-                student_signature=documents.get(ApplicationDocument.DocumentType.SIGNATURE) or application.student.signature,
-            ), template_path=application.exam.admit_card_template.path if application.exam.admit_card_template else None, exam=application.exam,
+            registration,
+            template_path=application.exam.admit_card_template.path if application.exam.admit_card_template else None,
+            exam=application.exam,
         )
         application.admit_card_file.save(
             f"HBPL-{application.application_number or application.pk}-admit-card.pdf",

@@ -213,9 +213,17 @@ def _render_html_admit_card(registration, template_path, exam=None) -> bytes:
     centre_address = getattr(registration, "center_address", "") or getattr(registration, "centre_address", "")
     application_number = getattr(registration, "roll_number", "") or getattr(registration, "application_number", "")
     exam_date = getattr(exam, "exam_date", None) if exam else None
+    seat_assignment = getattr(registration, "seat_assignment", None) or {}
+    centre_obj = getattr(registration, "centre", None)
+    if centre_obj:
+        centre = centre_obj.name
+        centre_address = ", ".join(filter(None, [
+            centre_obj.address, centre_obj.city, centre_obj.district, centre_obj.state, centre_obj.postal_code,
+        ]))
     context = {
         "exam_name": getattr(exam, "name", "") if exam else getattr(registration, "exam_name", ""),
         "exam_session": getattr(getattr(exam, "session", None), "name", "") if exam else "",
+        "exam_code": getattr(exam, "code", "") if exam else "",
         "exam_date": _format_date(exam_date, "To be announced"),
         "exam_weekday": exam_date.strftime("%A") if exam_date else "",
         "reporting_time": _format_time(getattr(exam, "reporting_time", None)) if exam else "",
@@ -228,6 +236,10 @@ def _render_html_admit_card(registration, template_path, exam=None) -> bytes:
         "school_name": getattr(registration, "school_name", "") or "",
         "centre_name": centre,
         "centre_address": centre_address,
+        "room_name": seat_assignment.get("room", ""),
+        "desk_name": seat_assignment.get("desk", ""),
+        "seat_number": seat_assignment.get("seat", ""),
+        "application_number": application_number,
         "student_photo_data_uri": _file_data_uri(
             getattr(registration, "student_photo", None) or getattr(registration, "student_image", None)
         ),
@@ -238,7 +250,20 @@ def _render_html_admit_card(registration, template_path, exam=None) -> bytes:
     }
 
     with open(template_path, "r", encoding="utf-8-sig") as source:
-        html = Template(source.read()).render(Context(context))
+        template = source.read()
+    html = Template(template).render(Context(context))
+    if seat_assignment and 'data-seating-field="room"' in html:
+        from html import escape
+        for field, value in (
+            ("room", seat_assignment.get("room", "")),
+            ("desk", seat_assignment.get("desk", "")),
+            ("seat", seat_assignment.get("seat", "")),
+        ):
+            html = re.sub(
+                rf'(<(?:td|dd)[^>]*data-seating-field="{field}"[^>]*>).*?(</(?:td|dd)>)',
+                lambda match: match.group(1) + escape(str(value)) + match.group(2),
+                html, count=1, flags=re.IGNORECASE | re.DOTALL,
+            )
 
     # Embedded data images are permitted; local-file and network URLs are blocked.
     fetcher = URLFetcher(allowed_protocols={"data"})

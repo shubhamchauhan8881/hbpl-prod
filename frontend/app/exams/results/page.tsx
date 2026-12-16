@@ -10,7 +10,7 @@ import {
   type ExamResult,
 } from "@/src/lib/api";
 import { downloadPublicExamDocument } from "@/src/lib/exams-api";
-import { fetchPublicSessions, type ResultSession } from "@/src/lib/exams-api";
+import { fetchPublicSessions, fetchPublicResultExams, type ResultExam, type ResultSession } from "@/src/lib/exams-api";
 
 export default function ExamResultsPage() {
   const [rollNumber, setRollNumber] = useState("");
@@ -22,8 +22,18 @@ export default function ExamResultsPage() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<ResultSession[]>([]);
   const [sessionId, setSessionId] = useState("");
+  const [exams, setExams] = useState<ResultExam[]>([]);
+  const [examId, setExamId] = useState("");
 
   useEffect(() => { fetchPublicSessions().then(setSessions).catch(() => setSessions([])); }, []);
+
+  useEffect(() => {
+    setExamId("");
+    setExams([]);
+    setResult(null);
+    if (!sessionId || sessionId === "legacy") return;
+    fetchPublicResultExams(Number(sessionId)).then(setExams).catch(() => setExams([]));
+  }, [sessionId]);
 
   async function handleLookup(e: React.FormEvent) {
     e.preventDefault();
@@ -33,14 +43,14 @@ export default function ExamResultsPage() {
     setLoading(true);
     try {
       const data = await lookupExamResult({ roll_number: rollNumber.trim().toUpperCase(), date_of_birth: dob, ...(sessionId ? { session_id: sessionId === "legacy" ? "legacy" : Number(sessionId) } : {}) });
+      if (data.source === "application" && examId && data.exam_id !== Number(examId)) throw new Error("That application number belongs to a different examination.");
       setResult(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No record found. Check your roll number and date of birth.");
+      setError(err instanceof Error ? err.message : "No record found. Check your application number and date of birth.");
     } finally {
       setLoading(false);
     }
   }
-
   async function handleDownload(type: "admit" | "certificate") {
     if (!result) return;
     setDlLoading(type);
@@ -76,7 +86,7 @@ export default function ExamResultsPage() {
             Exam Results
           </h1>
           <p className="text-text-body text-[15px] max-w-xl leading-[1.7]">
-            Enter your roll number and date of birth to view your result and download documents.
+            Choose your examination session and exam, then enter the application number and date of birth.
           </p>
         </div>
       </section>
@@ -85,23 +95,30 @@ export default function ExamResultsPage() {
         {/* Lookup form */}
         <form onSubmit={handleLookup} className="bg-white rounded-4xl shadow-[0px_4px_24px_rgba(0,0,0,0.07)] p-8 flex flex-col gap-5">
           <h2 className="font-heading font-extrabold text-[20px] text-primary">Find Your Result</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="flex flex-col gap-1.5">
               <label className="text-[13px] font-semibold text-text-primary" htmlFor="result-session">Examination Session</label>
               <select id="result-session" value={sessionId} onChange={(e) => setSessionId(e.target.value)} className="w-full bg-page border border-border rounded-xl px-4 py-3 text-text-primary text-[14px] focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors">
-                <option value="">All sessions / legacy roll numbers</option>
+                <option value="">Select a session</option>
                 {sessions.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
               </select>
             </div>
             <div className="flex flex-col gap-1.5">
+              <label className="text-[13px] font-semibold text-text-primary" htmlFor="result-exam">Examination</label>
+              <select id="result-exam" value={examId} onChange={(e) => setExamId(e.target.value)} required disabled={!sessionId || exams.length === 0} className="w-full bg-page border border-border rounded-xl px-4 py-3 text-text-primary text-[14px] disabled:opacity-60">
+                <option value="">{!sessionId ? "Select a session first" : "Select an examination"}</option>
+                {exams.map((exam) => <option key={exam.id} value={exam.id}>{exam.name}</option>)}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1.5">
               <label className="text-[13px] font-semibold text-text-primary">
-                Roll Number <span className="text-accent">*</span>
+                Application Number <span className="text-accent">*</span>
               </label>
               <input
                 type="text"
                 value={rollNumber}
                 onChange={(e) => setRollNumber(e.target.value)}
-                placeholder="e.g. HBPL260001"
+                placeholder="Your application number for this exam"
                 required
                 className="w-full bg-page border border-border rounded-xl px-4 py-3 text-text-primary text-[14px] placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors uppercase"
               />
@@ -126,7 +143,7 @@ export default function ExamResultsPage() {
           )}
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !sessionId || !examId}
             className="bg-primary text-white font-semibold text-[15px] px-8 py-3.5 rounded-xl hover:bg-primary-dark transition-colors disabled:opacity-60 w-fit"
           >
             {loading ? "Searching…" : "Check Result"}

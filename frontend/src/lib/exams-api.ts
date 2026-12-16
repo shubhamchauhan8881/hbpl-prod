@@ -83,6 +83,17 @@ export async function deleteStaffExamPrize(adminToken: string, examId: number, p
   const response = await fetch(`${API}/api/v1/staff/exams/${examId}/prizes/${prizeId}/`, { method: "DELETE", headers: authHeaders(adminToken), cache: "no-store" });
   if (!response.ok) throw new Error("Unable to remove prize entry.");
 }
+export interface ResultExam { id: number; name: string; session_id: number | null }
+
+export async function fetchPublicResultExams(sessionId: number | "legacy"): Promise<ResultExam[]> {
+  if (sessionId === "legacy") return [];
+  const response = await fetch(`${API}/api/v1/exams/`, { cache: "no-store" });
+  const data = await response.json();
+  if (!response.ok) throw new Error("Unable to load examinations for this session.");
+  return listPayload<ManagedExam>(data as ManagedExam[] | { results?: ManagedExam[] })
+    .filter((exam) => exam.session?.id === sessionId)
+    .map(({ id, name, session }) => ({ id, name, session_id: session?.id ?? null }));
+}
 export async function fetchPublicSessions(): Promise<ResultSession[]> {
   return listPayload(await publicRequest<ResultSession[] | { results?: ResultSession[] }>("/api/v1/result-sessions/"));
 }

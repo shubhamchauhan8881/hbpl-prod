@@ -87,7 +87,7 @@ export default function Volunteers() {
               href="/community/volunteer/apply"
               className="inline-flex items-center gap-2 w-fit bg-primary text-white font-semibold text-[14px] px-7 py-3.5 rounded-xl shadow-[0px_4px_12px_rgba(0,63,135,0.25)] hover:bg-primary-dark transition-colors mt-2"
             >
-              Apply to Volunteer
+              Send a Join Us Enquiry
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
               </svg>
@@ -228,7 +228,7 @@ export default function Volunteers() {
             href="/community/volunteer/apply"
             className="shrink-0 bg-accent text-white font-semibold text-[14px] px-8 py-4 rounded-xl hover:opacity-90 transition-opacity whitespace-nowrap"
           >
-            Apply to Volunteer
+              Send a Join Us Enquiry
           </Link>
         </div>
       </section>

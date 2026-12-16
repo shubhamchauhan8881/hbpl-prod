@@ -16,11 +16,12 @@ from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Volunteer, VolunteerActivity, VolunteerApplication, VolunteerEducationCertificate
+from .models import Volunteer, VolunteerActivity, VolunteerApplication, VolunteerEducationCertificate, VolunteerEnquiry
 from .volunteer_card import render_volunteer_card
 
 
@@ -42,6 +43,35 @@ class ApplicationInput(serializers.Serializer):
         if value >= timezone.localdate():
             raise serializers.ValidationError("Enter a valid past date of birth.")
         return value
+
+
+class VolunteerEnquiryInput(serializers.Serializer):
+    full_name = serializers.CharField(max_length=200)
+    email = serializers.EmailField()
+    mobile = serializers.RegexField(r"^[0-9+()\\- ]{7,20}$", required=False, allow_blank=True)
+    message = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+
+
+class PublicVolunteerEnquiryView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "student_login"
+
+    def post(self, request):
+        serializer = VolunteerEnquiryInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        enquiry = VolunteerEnquiry.objects.create(**serializer.validated_data)
+        return Response({"detail": "Thank you for reaching out. The HBPL team will contact you."}, status=201)
+
+
+class StaffVolunteerEnquiriesView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        return Response(list(VolunteerEnquiry.objects.values(
+            "id", "full_name", "email", "mobile", "message", "created_at",
+        )))
 
     def validate_declaration(self, value):
         if not value:
@@ -319,6 +349,24 @@ class VolunteerDocumentView(APIView):
         if not file:
             return Response({"detail": "Document unavailable."}, status=404)
         response = FileResponse(file.open("rb"), as_attachment=True, filename=Path(file.name).name)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class StaffVolunteerCardView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAdminUser]
+
+    def get(self, request, pk):
+        application = get_object_or_404(VolunteerApplication, pk=pk, status="approved")
+        if not application.id_card:
+            return Response({"detail": "This approved volunteer's ID card is not available yet."}, status=404)
+        response = FileResponse(
+            application.id_card.open("rb"),
+            as_attachment=True,
+            filename=f"{application.volunteer_id or application.reference}-ID-card.pdf",
+            content_type="application/pdf",
+        )
         response["Cache-Control"] = "private, no-store"
         return response
 

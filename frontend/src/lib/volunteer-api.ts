@@ -1,6 +1,7 @@
 const API = process.env.NEXT_PUBLIC_API_URL ?? "https://myhbpl.org";
 
 export interface VolunteerActivityInput { id?: number; category: string; activity: string; organizer: string; year: number | string; achievement: string; certificate_name?: string }
+export interface VolunteerEnquiry { id: number; full_name: string; email: string; mobile: string; message: string; created_at: string }
 export interface VolunteerApplication {
   id: number; reference: string; status: "submitted" | "correction_requested" | "approved" | "rejected";
   full_name: string; date_of_birth: string; email: string; mobile: string; locality: string; district: string; state: string;
@@ -27,6 +28,21 @@ async function request<T>(token: string, path: string, init?: RequestInit): Prom
 export const getMyVolunteerApplication = (studentToken: string) => request<{ application: VolunteerApplication | null; account_email: string; aadhaar_enabled: boolean; signed_declaration_enabled: boolean }>(studentToken, "/api/volunteer-application/");
 export const submitVolunteerApplication = (studentToken: string, body: FormData) => request<{ application: VolunteerApplication; reference: string }>(studentToken, "/api/volunteer-application/", { method: "POST", body });
 export const getStaffVolunteerApplications = (staffToken: string) => request<VolunteerApplication[]>(staffToken, "/api/admin/volunteer-applications/");
+export async function downloadStaffVolunteerCard(staffToken: string, applicationId: number): Promise<Blob> {
+  const response = await fetch(`${API}/api/admin/volunteer-applications/${applicationId}/card/`, { headers: { Authorization: `Token ${staffToken}` }, cache: "no-store" });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(typeof body.detail === "string" ? body.detail : "Unable to download volunteer ID card.");
+  }
+  return response.blob();
+}
+export const getStaffVolunteerEnquiries = (staffToken: string) => request<VolunteerEnquiry[]>(staffToken, "/api/admin/volunteer-enquiries/");
+export async function submitVolunteerEnquiry(body: Omit<VolunteerEnquiry, "id" | "created_at">): Promise<{ detail: string }> {
+  const response = await fetch(`${API}/api/volunteer-enquiries/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Unable to send your message.");
+  return data;
+}
 export const reviewVolunteerApplication = (staffToken: string, id: number, action: string, data: Record<string, string> = {}) => request<VolunteerApplication>(staffToken, `/api/admin/volunteer-applications/${id}/`, { method: "POST", body: JSON.stringify({ action, ...data }) });
 
 export async function volunteerFile(token: string, path: string): Promise<Blob> {
