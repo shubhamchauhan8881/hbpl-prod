@@ -30,8 +30,8 @@ export default function SeatingPlanPage() {
   const [centreId, setCentreId] = useState(0);
   const [plan, setPlan] = useState<SeatingPlanData | null>(null);
   const [rooms, setRooms] = useState<SeatingRoom[]>([]);
-  const [roomCount, setRoomCount] = useState(10);
-  const [deskCount, setDeskCount] = useState(5);
+  const [roomCount, setRoomCount] = useState(1);
+  const [deskCount, setDeskCount] = useState(10);
   const [capacity, setCapacity] = useState(4);
   const [studentId, setStudentId] = useState(0);
   const [target, setTarget] = useState("");
