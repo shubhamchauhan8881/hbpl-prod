@@ -141,7 +141,7 @@ def _plan_row(pdf, y, row):
     values = [(str(row["seat"]), 56, 45), ("Vacant" if vacant else row["roll_number"], 112, 175),
               ("" if vacant else row["student_name"], 300, 315), ("" if vacant else row["class_name"], 635, 170)]
     wrapped = [_wrapped(value, width, size=font_size) for value, _, width in values]
-    height = max(8, max(len(lines) for lines in wrapped) * leading + 1)
+    height = max(7.6, max(len(lines) for lines in wrapped) * leading + 0.1)
     pdf.setFillColor(MUTED if vacant else INK)
     for lines, (_, x, _) in zip(wrapped, values):
         _lines(pdf, lines, x, y - 5.8, size=font_size, leading=leading)
@@ -203,7 +203,7 @@ def render_seating_pdf(exam, centre, plan, kind, rows):
         if kind == "plan":
             for desk_index, desk in enumerate(room["desks"]):
                 desk_rows = [row for row in room_rows if row["desk_index"] == desk_index]
-                if y < BOTTOM + 35:
+                if y < BOTTOM + 18:
                     _footer(pdf, page); page += 1; y = begin(True)
                 y = _desk_header(pdf, y, desk)
                 for row in desk_rows:
