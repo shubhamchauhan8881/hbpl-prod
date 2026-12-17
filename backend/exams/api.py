@@ -2053,7 +2053,9 @@ class SubmitApplicationView(APIView):
     def post(self, request, pk):
         profile, _ = StudentProfile.objects.get_or_create(user=request.user)
         with transaction.atomic():
-            application = ExamApplication.objects.select_for_update().select_related("exam", "exam__session").get(pk=pk, student=profile)
+            # Lock only the enrollment row. Its optional exam session relation
+            # makes a broad SELECT ... FOR UPDATE invalid on PostgreSQL.
+            application = ExamApplication.objects.select_for_update(of=("self",)).select_related("exam", "exam__session").get(pk=pk, student=profile)
             missing = missing_exam_profile_items(profile)
             if missing:
                 return Response(
@@ -2827,7 +2829,7 @@ class StaffAcceptExamPaymentView(APIView):
         try:
             with transaction.atomic():
                 payment = get_object_or_404(
-                    CashfreeExamPayment.objects.select_for_update().select_related(
+                    CashfreeExamPayment.objects.select_for_update(of=("self",)).select_related(
                         "application__exam__session", "application__student",
                     ), pk=pk,
                 )
