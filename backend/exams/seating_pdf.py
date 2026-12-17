@@ -17,6 +17,7 @@ MUTED = colors.HexColor("#526276")
 LINE = colors.HexColor("#cbd3dc")
 PALE = colors.HexColor("#f3f6f9")
 LOGO = Path(__file__).resolve().parents[2] / "frontend" / "public" / "hbpl_logo-removebg-preview.png"
+PLAN_COLUMNS = {"seat": (56, 42), "roll": (112, 165), "name": (294, 300), "class": (610, 199)}
 
 
 def _wrapped(value, width, font="Helvetica", size=8.3):
@@ -75,9 +76,9 @@ def _header(pdf, exam, centre, room, kind, plan_status, capacity, assigned, page
     meta_height = 28 if kind == "plan" else 39
     pdf.setFillColor(PALE)
     pdf.rect(LEFT, meta_top - meta_height, RIGHT - LEFT, meta_height, stroke=0, fill=1)
-    fields = [("Centre", centre.name, 35, 205), ("Room", room["label"], 239, 171),
-              ("Exam Date", exam.exam_date.strftime("%d %B %Y") if exam.exam_date else "To be announced", 410, 178),
-              ("Status", plan_status.title(), 610, 195)]
+    fields = [("Centre", centre.name, LEFT + 4, 175), ("Room", room["label"], 230, 175),
+              ("Exam Date", exam.exam_date.strftime("%d %B %Y") if exam.exam_date else "To be announced", 424, 175),
+              ("Status", plan_status.title(), 618, 180)]
     for label, value, x, width in fields:
         pdf.setFillColor(MUTED)
         pdf.setFont("Helvetica-Bold", 7)
@@ -104,7 +105,8 @@ def _header(pdf, exam, centre, room, kind, plan_status, capacity, assigned, page
     pdf.setFillColor(NAVY)
     pdf.setFont("Helvetica-Bold", 8)
     if kind == "plan":
-        headings = [(56, "SEAT"), (112, "ROLL NUMBER"), (300, "STUDENT NAME"), (635, "CLASS")]
+        headings = [(PLAN_COLUMNS["seat"][0], "SEAT"), (PLAN_COLUMNS["roll"][0], "ROLL NUMBER"),
+                    (PLAN_COLUMNS["name"][0], "STUDENT NAME"), (PLAN_COLUMNS["class"][0], "CLASS")]
     else:
         headings = [(38, "S. NO."), (75, "DESK"), (145, "SEAT"), (184, "ROLL NUMBER"),
                     (315, "STUDENT NAME"), (531, "CLASS"), (590, "PRESENT / ABSENT"), (696, "STUDENT SIGNATURE")]
@@ -138,8 +140,10 @@ def _desk_header(pdf, y, desk, continued=False):
 def _plan_row(pdf, y, row):
     vacant = not row["application_id"]
     font_size, leading = 6.5, 7.5
-    values = [(str(row["seat"]), 56, 45), ("Vacant" if vacant else row["roll_number"], 112, 175),
-              ("" if vacant else row["student_name"], 300, 315), ("" if vacant else row["class_name"], 635, 170)]
+    values = [(str(row["seat"]), *PLAN_COLUMNS["seat"]),
+              ("Vacant" if vacant else row["roll_number"], *PLAN_COLUMNS["roll"]),
+              ("" if vacant else row["student_name"], *PLAN_COLUMNS["name"]),
+              ("" if vacant else row["class_name"], *PLAN_COLUMNS["class"])]
     wrapped = [_wrapped(value, width, size=font_size) for value, _, width in values]
     height = max(7.6, max(len(lines) for lines in wrapped) * leading + 0.1)
     pdf.setFillColor(MUTED if vacant else INK)
@@ -208,7 +212,8 @@ def render_seating_pdf(exam, centre, plan, kind, rows):
                 y = _desk_header(pdf, y, desk)
                 for row in desk_rows:
                     values = (str(row["seat"]), row["roll_number"] or "Vacant", row["student_name"], row["class_name"])
-                    needed = max(7.6, max(len(_wrapped(value, width, size=6.5)) for value, width in zip(values, (45, 175, 315, 170))) * 7.5 + 0.1)
+                    widths = tuple(PLAN_COLUMNS[key][1] for key in ("seat", "roll", "name", "class"))
+                    needed = max(7.6, max(len(_wrapped(value, width, size=6.5)) for value, width in zip(values, widths)) * 7.5 + 0.1)
                     if y - needed < BOTTOM:
                         _footer(pdf, page); page += 1; y = begin(True)
                         y = _desk_header(pdf, y, desk, True)
