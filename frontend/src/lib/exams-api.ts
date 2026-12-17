@@ -115,6 +115,7 @@ export interface SeatingPlanData {
   unassigned_students: Array<{ application_id: number; roll_number: string; student_name: string; class_name: string }>;
   draft_rows: SeatingRow[]; draft_current: boolean; published_at: string | null;
   generated_at: string | null; edited_at: string | null;
+  range_assignment?: { roll_start: number; roll_end: number; matched: number; moved: number; centre_student_count: number; unassigned: number };
 }
 export interface MySeat { exam: string; roll_number: string; centre: string; room: string; desk: string; seat: number }
 

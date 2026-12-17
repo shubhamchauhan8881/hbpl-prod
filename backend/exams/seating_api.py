@@ -1,4 +1,5 @@
 from collections import Counter
+import re
 
 from django.db import transaction
 from django.http import HttpResponse
@@ -81,6 +82,57 @@ class StaffSeatingView(APIView):
                     draft.generated_by = request.user
                     draft.generated_at = timezone.now()
                     draft.save()
+                elif action == "assign_roll_range_generate":
+                    start = request.data.get("roll_start")
+                    end = request.data.get("roll_end")
+                    if type(start) is not int or type(end) is not int or start < 1 or end > 1_000_000 or end < start or end - start > 99999:
+                        raise ValueError("Enter a valid roll-number range, such as 1 to 300.")
+                    if not draft.rooms:
+                        raise ValueError("Set up rooms and desks for this centre before assigning a roll-number range.")
+                    rooms = validate_rooms(draft.rooms)
+                    all_approved = list(ExamApplication.objects.select_for_update().filter(
+                        exam=exam, status=ExamApplication.Status.APPROVED,
+                    ).exclude(application_number__isnull=True).exclude(application_number=""))
+                    selected = []
+                    for application in all_approved:
+                        match = re.search(r"(\d+)$", application.application_number or "")
+                        if match and start <= int(match.group(1)) <= end:
+                            selected.append(application)
+                    if not selected:
+                        raise ValueError("No approved students were found in that roll-number range.")
+                    selected_ids = {application.pk for application in selected}
+                    already_seated_elsewhere = set()
+                    for published_plan in ExamSeatingPlan.objects.filter(exam=exam, status="published").only("assignments"):
+                        already_seated_elsewhere.update(
+                            item.get("application_id") for item in published_plan.assignments
+                            if item.get("application_id") in selected_ids
+                        )
+                    moving = [application for application in selected if application.centre_id != centre.pk]
+                    if already_seated_elsewhere.intersection(application.pk for application in moving):
+                        raise ValueError("Some students in this range already have published seats. Update or unpublish those plans before moving them.")
+                    changed = [application for application in selected if application.centre_id != centre.pk]
+                    if changed:
+                        for application in changed:
+                            application.centre = centre
+                        ExamApplication.objects.bulk_update(changed, ["centre"])
+                    applications = roster(exam, centre)
+                    draft.assignments, unassigned = allocate(rooms, applications)
+                    validate_assignments(rooms, draft.assignments, applications)
+                    draft.roster_signature = roster_digest(applications)
+                    draft.layout_signature = digest(rooms)
+                    draft.generated_by = request.user
+                    draft.generated_at = timezone.now()
+                    draft.edited_by = request.user
+                    draft.edited_at = timezone.now()
+                    draft.save()
+                    range_result = {
+                        "roll_start": start,
+                        "roll_end": end,
+                        "matched": len(selected),
+                        "moved": len(changed),
+                        "centre_student_count": len(applications),
+                        "unassigned": sum(unassigned.values()),
+                    }
                 elif action == "move":
                     if not draft.generated_at:
                         raise ValueError("Generate a draft first.")
@@ -132,7 +184,10 @@ class StaffSeatingView(APIView):
                     raise ValueError("Choose setup, generate, move, or publish.")
         except (TypeError, ValueError) as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        return Response(plan_response(exam, centre))
+        response_data = plan_response(exam, centre)
+        if action == "assign_roll_range_generate":
+            response_data["range_assignment"] = range_result
+        return Response(response_data)
 
 
 class StaffSeatingGenerateAllView(APIView):

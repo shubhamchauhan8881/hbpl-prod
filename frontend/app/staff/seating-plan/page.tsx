@@ -33,6 +33,8 @@ export default function SeatingPlanPage() {
   const [roomCount, setRoomCount] = useState(1);
   const [deskCount, setDeskCount] = useState(10);
   const [capacity, setCapacity] = useState(4);
+  const [rollStart, setRollStart] = useState("");
+  const [rollEnd, setRollEnd] = useState("");
   const [studentId, setStudentId] = useState(0);
   const [target, setTarget] = useState("");
   const [swap, setSwap] = useState(false);
@@ -71,6 +73,27 @@ export default function SeatingPlanPage() {
     finally { setBusy(false); }
   }
 
+  async function assignRollRange() {
+    const start = Number(rollStart);
+    const end = Number(rollEnd);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) {
+      setError("Enter a valid roll-number range, such as 1 to 300.");
+      return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const data = await updateSeatingPlan(token(), examId, centreId, {
+        action: "assign_roll_range_generate", roll_start: start, roll_end: end,
+      });
+      setPlan(data); setRooms(data.rooms);
+      const result = data.range_assignment;
+      setNotice(result
+        ? `Matched ${result.matched} approved students in rolls ${start}–${end}; moved ${result.moved} to ${data.centre.name} and generated a draft for ${result.centre_student_count} students.${result.unassigned ? ` ${result.unassigned} remain unassigned; increase room capacity.` : ""}`
+        : "Generated the centre draft.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Unable to assign this roll-number range."); }
+    finally { setBusy(false); }
+  }
+
   function editRoom(roomIndex: number, updater: (room: SeatingRoom) => SeatingRoom) {
     setRooms((current) => current.map((room, index) => index === roomIndex ? updater(room) : room));
   }
@@ -94,6 +117,16 @@ export default function SeatingPlanPage() {
     </section>
     {plan && <>
       <section className="grid gap-3 sm:grid-cols-4">{[["Seats", totalSeats], ["Desks", rooms.reduce((sum, room) => sum + room.desks.length, 0)], ["Eligible students", plan.student_count], ["Unassigned", Object.values(plan.unassigned).reduce((sum, count) => sum + count, 0)]].map(([label, value]) => <div key={label} className="rounded-xl bg-white p-4 shadow-sm"><p className="text-xs text-slate-500">{label}</p><p className="text-2xl font-bold">{value}</p></div>)}</section>
+      <section className="rounded-xl border border-blue-100 bg-white p-4 shadow-sm">
+        <h2 className="font-bold">Bulk assign students by roll-number range</h2>
+        <p className="mt-1 text-sm text-slate-500">Approved students in the range will be assigned to <strong>{plan.centre.name}</strong>, then this centre's draft seating plan will be generated automatically. Repeat with another range and centre for other schools. This does not publish the plan.</p>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <label className="text-xs font-semibold">Roll number from<input className={`${input} mt-1 block w-40`} type="number" min={1} max={1000000} placeholder="1" value={rollStart} onChange={(event) => setRollStart(event.target.value)}/></label>
+          <label className="text-xs font-semibold">Roll number to<input className={`${input} mt-1 block w-40`} type="number" min={1} max={1000000} placeholder="300" value={rollEnd} onChange={(event) => setRollEnd(event.target.value)}/></label>
+          <button className="rounded-lg bg-blue-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50" disabled={busy || !rollStart || !rollEnd} onClick={() => void assignRollRange()}>{busy ? "Generating..." : `Assign range to ${plan.centre.name} & generate`}</button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Example: choose PPS and enter 1-300, then choose MK Academy and enter 301-500. Students are matched by the number at the end of their roll number.</p>
+      </section>
       <section className="rounded-xl bg-white p-4 shadow-sm"><h2 className="font-bold">Class-wise roster</h2><p className="mt-2 text-sm">{Object.entries(plan.class_counts).map(([name, count]) => `${name}: ${count}`).join(" · ") || "No approved students assigned to this centre."}</p>{Object.keys(plan.unassigned).length > 0 && plan.generated_at && <p className="mt-2 text-sm text-amber-700">Unassigned: {Object.entries(plan.unassigned).map(([name, count]) => `${name}: ${count}`).join(" · ")}. {plan.shortfall_reason}</p>}{plan.published_at && <p className="mt-2 text-xs text-green-700">Published plan is active. Draft edits remain private until republished.</p>}</section>
       <section className="rounded-xl bg-white p-4 shadow-sm"><h2 className="font-bold">Rooms and desks</h2><div className="mt-3 flex flex-wrap items-end gap-3"><label className="text-xs">Rooms<input className={`${input} ml-2 w-20`} type="number" min={1} max={200} value={roomCount} onChange={(e) => setRoomCount(Number(e.target.value))}/></label><label className="text-xs">Desks per room<input className={`${input} ml-2 w-20`} type="number" min={1} max={100} value={deskCount} onChange={(e) => setDeskCount(Number(e.target.value))}/></label><label className="text-xs">Seats per desk<input className={`${input} ml-2 w-20`} type="number" min={1} max={12} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))}/></label><button className={button} onClick={() => setRooms(quickRooms(roomCount, deskCount, capacity))}>Quick setup</button><button className={button} disabled={busy || !rooms.length} onClick={() => void action({ action: "setup", rooms }, "Room layout saved. Generate a new draft before publication.")}>Save room layout</button></div>
         <div className="mt-4 grid gap-3 lg:grid-cols-2">{rooms.map((room, ri) => <div key={ri} className="rounded-lg border p-3"><label className="text-xs font-semibold">Room label<input className={`${input} ml-2`} value={room.label} onChange={(e) => editRoom(ri, (old) => ({ ...old, label: e.target.value }))}/></label><label className="ml-3 text-xs">Desks<input className={`${input} ml-2 w-20`} type="number" min={1} max={100} value={room.desks.length} onChange={(e) => { const count = Number(e.target.value); if (count < 1 || count > 100) return; editRoom(ri, (old) => ({ ...old, desks: Array.from({ length: count }, (_, index) => old.desks[index] ?? { label: `Desk ${index + 1}`, capacity }) })); }}/></label><div className="mt-3 grid gap-2 sm:grid-cols-2">{room.desks.map((desk, di) => <div key={di} className="flex gap-2"><input aria-label={`Desk label in ${room.label}`} className={`${input} min-w-0 flex-1`} value={desk.label} onChange={(e) => editRoom(ri, (old) => ({ ...old, desks: old.desks.map((item, index) => index === di ? { ...item, label: e.target.value } : item) }))}/><input aria-label={`Seats at ${desk.label} in ${room.label}`} className={`${input} w-16`} type="number" min={1} max={12} value={desk.capacity} onChange={(e) => editRoom(ri, (old) => ({ ...old, desks: old.desks.map((item, index) => index === di ? { ...item, capacity: Number(e.target.value) } : item) }))}/></div>)}</div></div>)}</div>
