@@ -17,7 +17,9 @@ MUTED = colors.HexColor("#526276")
 LINE = colors.HexColor("#cbd3dc")
 PALE = colors.HexColor("#f3f6f9")
 LOGO = Path(__file__).resolve().parents[2] / "frontend" / "public" / "hbpl_logo-removebg-preview.png"
-PLAN_COLUMNS = {"seat": (56, 42), "roll": (112, 165), "name": (294, 300), "class": (610, 199)}
+PLAN_BLOCK_WIDTH = (RIGHT - LEFT - 26) / 2
+PLAN_BLOCKS = (LEFT, LEFT + PLAN_BLOCK_WIDTH + 26)
+PLAN_FIELDS = ((8, 26, "SEAT"), (39, 91, "ROLL NUMBER"), (137, 172, "STUDENT NAME"), (316, 52, "CLASS"))
 
 
 def _wrapped(value, width, font="Helvetica", size=8.3):
@@ -51,6 +53,61 @@ def _lines(pdf, lines, x, top, font="Helvetica", size=8.3, leading=10):
 
 def _header(pdf, exam, centre, room, kind, plan_status, capacity, assigned, page, continued):
     title = "Room-wise Seating Plan" if kind == "plan" else "Invigilator Attendance Sheet"
+    if kind == "plan":
+        if LOGO.is_file():
+            size = 31
+            pdf.drawImage(ImageReader(str(LOGO)), PAGE_W / 2 - size / 2, PAGE_H - 48, width=size, height=size,
+                          preserveAspectRatio=True, mask="auto", anchor="c")
+        pdf.setFillColor(NAVY)
+        pdf.setFont("Helvetica-Bold", 16)
+        pdf.drawCentredString(PAGE_W / 2, PAGE_H - 62, title)
+        pdf.setFillColor(MUTED)
+        pdf.setFont("Helvetica", 9.5)
+        pdf.drawCentredString(PAGE_W / 2, PAGE_H - 76, exam.name.upper())
+        pdf.setStrokeColor(colors.HexColor("#c49a53"))
+        pdf.setLineWidth(1.5)
+        pdf.line(PAGE_W / 2 - 28, PAGE_H - 83, PAGE_W / 2 + 28, PAGE_H - 83)
+        meta_top, meta_height = PAGE_H - 91, 29
+        pdf.setFillColor(PALE)
+        pdf.roundRect(LEFT, meta_top - meta_height, RIGHT - LEFT, meta_height, 5, stroke=0, fill=1)
+        # Keep the four metadata fields in a balanced two-by-two row.
+        fields = [("Centre", centre.name, LEFT + 9, PLAN_BLOCK_WIDTH - 12),
+                  ("Room", room["label"], PAGE_W / 2 + 9, PLAN_BLOCK_WIDTH - 12),
+                  ("Exam Date", exam.exam_date.strftime("%d %B %Y") if exam.exam_date else "To be announced",
+                   LEFT + 9, PLAN_BLOCK_WIDTH - 12),
+                  ("Status", plan_status.title(), PAGE_W / 2 + 9, PLAN_BLOCK_WIDTH - 12)]
+        for index, (label, value, x, width) in enumerate(fields):
+            top = meta_top - (5 if index < 2 else 17)
+            pdf.setFillColor(MUTED)
+            pdf.setFont("Helvetica-Bold", 6.2)
+            pdf.drawString(x, top, label.upper())
+            pdf.setFillColor(INK)
+            pdf.setFont("Helvetica", 7.5)
+            pdf.drawString(x + 55, top, _wrapped(value, width - 58, size=7.5)[0])
+        summary_y = PAGE_H - 133
+        pdf.setFillColor(NAVY)
+        pdf.setFont("Helvetica-Bold", 8.5)
+        pdf.drawString(LEFT, summary_y, f"CAPACITY  {capacity}     ASSIGNED  {assigned}     VACANT  {capacity - assigned}")
+        if continued:
+            pdf.setFillColor(MUTED)
+            pdf.setFont("Helvetica", 7.5)
+            pdf.drawRightString(RIGHT, summary_y, "Room continued")
+        pdf.setStrokeColor(LINE)
+        pdf.setLineWidth(0.6)
+        pdf.line(LEFT, summary_y - 7, RIGHT, summary_y - 7)
+        table_top = PAGE_H - 151
+        for block_x in PLAN_BLOCKS:
+            pdf.setFillColor(PALE)
+            pdf.roundRect(block_x, table_top - 14, PLAN_BLOCK_WIDTH, 14, 3, stroke=0, fill=1)
+            pdf.setFillColor(NAVY)
+            pdf.setFont("Helvetica-Bold", 6.2)
+            for offset, _, label in PLAN_FIELDS:
+                pdf.drawString(block_x + offset, table_top - 9.5, label)
+        pdf.setStrokeColor(colors.HexColor("#d9e0e8"))
+        pdf.setDash(2, 3)
+        pdf.line(PAGE_W / 2, table_top - 18, PAGE_W / 2, BOTTOM + 4)
+        pdf.setDash()
+        return table_top - 20
     if LOGO.is_file():
         logo_size = 42 if kind == "plan" else 52
         logo_y = PAGE_H - 66 if kind == "plan" else PAGE_H - 77
@@ -104,12 +161,8 @@ def _header(pdf, exam, centre, room, kind, plan_status, capacity, assigned, page
     pdf.rect(LEFT, table_top - table_header_height, RIGHT - LEFT, table_header_height, stroke=0, fill=1)
     pdf.setFillColor(NAVY)
     pdf.setFont("Helvetica-Bold", 8)
-    if kind == "plan":
-        headings = [(PLAN_COLUMNS["seat"][0], "SEAT"), (PLAN_COLUMNS["roll"][0], "ROLL NUMBER"),
-                    (PLAN_COLUMNS["name"][0], "STUDENT NAME"), (PLAN_COLUMNS["class"][0], "CLASS")]
-    else:
-        headings = [(38, "S. NO."), (75, "DESK"), (145, "SEAT"), (184, "ROLL NUMBER"),
-                    (315, "STUDENT NAME"), (531, "CLASS"), (590, "PRESENT / ABSENT"), (696, "STUDENT SIGNATURE")]
+    headings = [(38, "S. NO."), (75, "DESK"), (145, "SEAT"), (184, "ROLL NUMBER"),
+                (315, "STUDENT NAME"), (531, "CLASS"), (590, "PRESENT / ABSENT"), (696, "STUDENT SIGNATURE")]
     for x, text in headings:
         pdf.drawString(x, table_top - 13, text)
     return table_top - (table_header_height + 4 if kind == "plan" else 25)
@@ -125,34 +178,32 @@ def _footer(pdf, page):
     pdf.showPage()
 
 
-def _desk_header(pdf, y, desk, continued=False):
-    pdf.setFillColor(PALE)
-    pdf.rect(LEFT, y - 9.5, RIGHT - LEFT, 9.5, stroke=0, fill=1)
+def _plan_block(pdf, x, y, desk, desk_rows):
+    """Draw one desk and its seats within a classroom-style half-page column."""
+    header_height, row_height = 12, 10
+    pdf.setFillColor(colors.HexColor("#eaf0f6"))
+    pdf.roundRect(x, y - header_height, PLAN_BLOCK_WIDTH, header_height, 2, stroke=0, fill=1)
     pdf.setFillColor(NAVY)
-    pdf.setFont("Helvetica-Bold", 7)
-    pdf.drawString(LEFT + 8, y - 7.2, desk["label"] + ("  ·  continued" if continued else ""))
+    pdf.setFont("Helvetica-Bold", 7.2)
+    pdf.drawString(x + 8, y - 8.5, desk["label"].upper())
     pdf.setFillColor(MUTED)
-    pdf.setFont("Helvetica-Bold", 6.5)
-    pdf.drawRightString(RIGHT - 8, y - 7.2, f"{desk['capacity']} seats")
-    return y - 9.5
-
-
-def _plan_row(pdf, y, row):
-    vacant = not row["application_id"]
-    font_size, leading = 6.5, 7.5
-    values = [(str(row["seat"]), *PLAN_COLUMNS["seat"]),
-              ("Vacant" if vacant else row["roll_number"], *PLAN_COLUMNS["roll"]),
-              ("" if vacant else row["student_name"], *PLAN_COLUMNS["name"]),
-              ("" if vacant else row["class_name"], *PLAN_COLUMNS["class"])]
-    wrapped = [_wrapped(value, width, size=font_size) for value, _, width in values]
-    height = max(7.6, max(len(lines) for lines in wrapped) * leading + 0.1)
-    pdf.setFillColor(MUTED if vacant else INK)
-    for lines, (_, x, _) in zip(wrapped, values):
-        _lines(pdf, lines, x, y - 5.8, size=font_size, leading=leading)
-    pdf.setStrokeColor(LINE)
-    pdf.setLineWidth(0.4)
-    pdf.line(LEFT, y - height, RIGHT, y - height)
-    return y - height, height
+    pdf.setFont("Helvetica-Bold", 6.3)
+    pdf.drawRightString(x + PLAN_BLOCK_WIDTH - 8, y - 8.5, f'{desk["capacity"]} SEATS')
+    y -= header_height
+    for row in desk_rows:
+        vacant = not row["application_id"]
+        values = (str(row["seat"]), "Vacant" if vacant else row["roll_number"],
+                  "" if vacant else row["student_name"], "" if vacant else row["class_name"])
+        pdf.setFillColor(MUTED if vacant else INK)
+        pdf.setFont("Helvetica", 7.1)
+        for value, (offset, width, _) in zip(values, PLAN_FIELDS):
+            text = _wrapped(value, width, size=7.1)[0]
+            pdf.drawString(x + offset, y - 7.4, text)
+        pdf.setStrokeColor(LINE)
+        pdf.setLineWidth(0.35)
+        pdf.line(x + 5, y - row_height, x + PLAN_BLOCK_WIDTH - 5, y - row_height)
+        y -= row_height
+    return y
 
 
 def _attendance_row(pdf, y, number, row):
@@ -205,19 +256,30 @@ def render_seating_pdf(exam, centre, plan, kind, rows):
             continue
 
         if kind == "plan":
+            desk_groups = []
             for desk_index, desk in enumerate(room["desks"]):
                 desk_rows = [row for row in room_rows if row["desk_index"] == desk_index]
-                if y < BOTTOM + 18:
-                    _footer(pdf, page); page += 1; y = begin(True)
-                y = _desk_header(pdf, y, desk)
-                for row in desk_rows:
-                    values = (str(row["seat"]), row["roll_number"] or "Vacant", row["student_name"], row["class_name"])
-                    widths = tuple(PLAN_COLUMNS[key][1] for key in ("seat", "roll", "name", "class"))
-                    needed = max(7.6, max(len(_wrapped(value, width, size=6.5)) for value, width in zip(values, widths)) * 7.5 + 0.1)
-                    if y - needed < BOTTOM:
-                        _footer(pdf, page); page += 1; y = begin(True)
-                        y = _desk_header(pdf, y, desk, True)
-                    y, _ = _plan_row(pdf, y, row)
+                desk_groups.append((desk, desk_rows))
+            split_at = (len(desk_groups) + 1) // 2
+            left_desks, right_desks = desk_groups[:split_at], desk_groups[split_at:]
+            for row_index in range(max(len(left_desks), len(right_desks))):
+                # Each row of the classroom has a left and a right desk. Keep
+                # both sides aligned and move the complete pair to a new page
+                # only for unusually large room plans.
+                heights = []
+                for side in (left_desks, right_desks):
+                    if row_index < len(side):
+                        heights.append(12 + 10 * len(side[row_index][1]))
+                pair_height = max(heights, default=12)
+                if y - pair_height < BOTTOM:
+                    _footer(pdf, page)
+                    page += 1
+                    y = begin(True)
+                for block_x, side in zip(PLAN_BLOCKS, (left_desks, right_desks)):
+                    if row_index < len(side):
+                        desk, desk_rows = side[row_index]
+                        _plan_block(pdf, block_x, y, desk, desk_rows)
+                y -= pair_height + 4
         else:
             for number, row in enumerate(assigned_rows, 1):
                 values = (str(number), row["desk"], str(row["seat"]), row["roll_number"], row["student_name"], row["class_name"])
